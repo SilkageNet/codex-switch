@@ -4,20 +4,31 @@ import {
   useRef,
   useReducer,
   useState,
+  type CSSProperties,
   type FormEvent,
   type ReactNode,
 } from 'react'
 import { createRoot } from 'react-dom/client'
-import { AlertCircle, ArrowLeftRight, Clock3, LoaderCircle, RefreshCw, Settings2, X } from 'lucide-react'
+import {
+  AlertCircle,
+  ArrowLeftRight,
+  Clock3,
+  KeyRound,
+  LoaderCircle,
+  RefreshCw,
+  Settings2,
+  X,
+} from 'lucide-react'
 import { Events } from '@wailsio/runtime'
 import { DesktopService } from '../bindings/github.com/SilkageNet/codex-switch/desktop'
 import { age, setLanguage, t } from './format'
 import { parseDate, type Board } from './usage'
 import { UsageHUD } from './UsageHUD'
-import { AccountRail, QuotaPreview } from './AccountRail'
+import { AccountRail } from './AccountRail'
 import { PreferencesPanel } from './PreferencesPanel'
 import { readPreferences, resolveLanguage, savePreferences, type Preferences } from './preferences'
 import { collapsed, closingDuration, hoverDelay, hudMode, leaveDelay, updateHUD } from './hudState'
+import { useWindowDrag } from './windowDrag'
 import './style.css'
 
 type Sheet = {
@@ -67,7 +78,7 @@ function applyLanguage(preference: Preferences['language']) {
 const initialLanguage = applyLanguage(initialPreferences.language)
 applyTheme(initialPreferences.theme)
 
-function ActionPanel({
+function InlineAction({
   title,
   children,
   onClose,
@@ -84,18 +95,16 @@ function ActionPanel({
     initialFocus?.focus({ preventScroll: true })
   }, [])
   return (
-    <section className="action-panel" ref={panel} tabIndex={-1} aria-labelledby="action-title">
-      <header className="detail-heading">
-        <h1 id="action-title" title={title}>
-          {title}
-        </h1>
-        <div className="detail-actions">
-          <button className="icon-button" disabled={locked} aria-label={t('Close', '关闭')} onClick={onClose}>
-            <X size={16} />
-          </button>
-        </div>
-      </header>
-      <main className="action-body">{children}</main>
+    <section className="inline-action" ref={panel} tabIndex={-1} aria-label={title}>
+      <div className="action-body">{children}</div>
+      <button
+        className="icon-button"
+        disabled={locked}
+        aria-label={t('Close action', '关闭操作')}
+        onClick={onClose}
+      >
+        <X size={14} />
+      </button>
     </section>
   )
 }
@@ -109,7 +118,12 @@ function App() {
   const [preferences, setPreferences] = useState(initialPreferences)
   const [language, updateLanguage] = useState(initialLanguage)
   const mode = hudMode(hud)
+  const dragEvents = useWindowDrag(!isPreview, () => {
+    if (mode === 'preview' && 'id' in hud) dispatchHUD({ type: 'select', id: hud.id })
+  })
+  const showSettings = mode === 'pinned' && settingsOpen
   const frameSequence = useRef(0)
+  const [placement, setPlacement] = useState({ onLeft: false, railOffset: 0 })
   const preferenceSequence = useRef(0)
   const [busy, setBusy] = useState('')
   const [message, setMessage] = useState<string | null>(null)
@@ -171,6 +185,8 @@ function App() {
   }
   function open(next: Sheet) {
     if (!sheet && document.activeElement instanceof HTMLElement) returnFocus.current = document.activeElement
+    if (mode === 'preview') dispatchHUD({ type: 'select', id: 'id' in hud ? hud.id : null })
+    setSettingsOpen(false)
     setAlias('')
     setActionError('')
     setSheet(next)
@@ -222,9 +238,13 @@ function App() {
     return () => window.clearTimeout(timer)
   }, [hud])
   const accountCount = board?.accounts.length ?? 0
-  const frameMode = mode === 'pinned' ? (sheetOpen ? 'action' : settingsOpen ? 'settings' : mode) : mode
+  const frameMode = mode === 'collapsed' ? mode : mode === 'pinned' && settingsOpen ? 'settings' : 'detail'
   useEffect(() => {
-    if (!isPreview) void DesktopService.SetHUDFrame(frameMode, accountCount, ++frameSequence.current)
+    if (isPreview) return
+    const sequence = ++frameSequence.current
+    void DesktopService.SetHUDFrame(frameMode, accountCount, sequence).then((next) => {
+      if (sequence === frameSequence.current) setPlacement(next)
+    })
   }, [frameMode, accountCount])
   const handleEscape = useEffectEvent((event: KeyboardEvent) => {
     if (event.key !== 'Escape' || event.defaultPrevented) return
@@ -345,7 +365,14 @@ function App() {
   }
 
   return (
-    <div className="hud-shell" data-mode={mode}>
+    <div
+      {...dragEvents}
+      className="hud-shell"
+      data-mode={mode}
+      data-side={mode !== 'collapsed' && placement.onLeft ? 'left' : 'right'}
+      data-raised={mode !== 'collapsed' && placement.railOffset > 0}
+      style={{ '--rail-offset': `${mode === 'collapsed' ? 0 : placement.railOffset}px` } as CSSProperties}
+    >
       <AccountRail
         accounts={accounts}
         disabled={sheetLocked}
@@ -358,7 +385,7 @@ function App() {
         select={(id) => {
           closeSheet(false)
           setSettingsOpen(false)
-          dispatchHUD({ type: 'select', id, toggle: !settingsOpen && !sheetOpen })
+          dispatchHUD({ type: 'select', id, toggle: !showSettings && !sheetOpen })
         }}
         add={openAdd}
         settingsOpen={settingsOpen && mode === 'pinned'}
@@ -371,153 +398,89 @@ function App() {
           }
         }}
       />
-      {mode === 'preview' && viewed && (
+      {mode !== 'collapsed' && (mode === 'pinned' || viewed) && (
         <div
-          className={`hud-panel preview-panel${hud.phase === 'closing' ? ' panel-closing' : ''}`}
+          className={`hud-panel detail-panel${showSettings ? ' settings-view' : ''}${hud.phase === 'closing' ? ' panel-closing' : ''}`}
           onPointerEnter={() => dispatchHUD({ type: 'enter' })}
           onPointerLeave={() => dispatchHUD({ type: 'leave' })}
+          onFocusCapture={() => dispatchHUD({ type: 'enter' })}
+          onBlur={(event) => {
+            if (!event.currentTarget.contains(event.relatedTarget)) dispatchHUD({ type: 'leave' })
+          }}
         >
-          <QuotaPreview key={viewed.id} account={viewed} now={now} />
-        </div>
-      )}
-      {mode === 'pinned' && (
-        <div
-          className={`hud-panel detail-panel${settingsOpen ? ' settings-view' : ''}${hud.phase === 'closing' ? ' panel-closing' : ''}`}
-        >
-          <div className="detail-content" hidden={sheetOpen}>
-            <header className="detail-heading">
-              <h1 title={settingsOpen ? undefined : viewed?.alias}>
-                {settingsOpen ? t('Settings', '设置') : (viewed?.alias ?? t('Accounts', '账号'))}
-              </h1>
-              {!settingsOpen && viewed?.usage?.planType && (
-                <span className="plan">{viewed.usage.planType}</span>
+          <header className="detail-heading" data-window-drag>
+            <h1 title={showSettings ? undefined : viewed?.alias}>
+              {showSettings ? t('Settings', '设置') : (viewed?.alias ?? t('Accounts', '账号'))}
+            </h1>
+            {!showSettings && viewed?.usage?.planType && (
+              <span className="plan">{viewed.usage.planType}</span>
+            )}
+            <div className="detail-actions">
+              {!showSettings && snapshot && (
+                <time
+                  className="snapshot-time"
+                  title={t(`Updated ${age(snapshot, now)}`, `更新于${age(snapshot, now)}`)}
+                  dateTime={snapshot.toISOString()}
+                  aria-label={t(`Updated ${age(snapshot, now)}`, `更新于${age(snapshot, now)}`)}
+                >
+                  <Clock3 size={12} aria-hidden />
+                </time>
               )}
-              <div className="detail-actions">
-                {!settingsOpen && snapshot && (
-                  <time
-                    className="snapshot-time"
-                    title={t(`Updated ${age(snapshot, now)}`, `更新于${age(snapshot, now)}`)}
-                    dateTime={snapshot.toISOString()}
-                    aria-label={t(`Updated ${age(snapshot, now)}`, `更新于${age(snapshot, now)}`)}
-                  >
-                    <Clock3 size={12} aria-hidden />
-                  </time>
-                )}
-                {!settingsOpen && viewed && (
-                  <button
-                    className="icon-button"
-                    title={t('Refresh account', '刷新此账号')}
-                    aria-label={t(`Refresh ${viewed.alias}`, `刷新 ${viewed.alias}`)}
-                    disabled={!!busy}
-                    onClick={() => void refresh(viewed.id)}
-                  >
-                    <RefreshCw size={14} className={busy === viewed.id || busy === 'refresh' ? 'spin' : ''} />
-                  </button>
-                )}
+              {!showSettings && viewed && (
                 <button
                   className="icon-button"
-                  title={t('Collapse', '收起详情')}
-                  aria-label={t('Collapse', '收起详情')}
-                  onClick={() => dispatchHUD({ type: 'collapse' })}
+                  title={t('Refresh account', '刷新此账号')}
+                  aria-label={t(`Refresh ${viewed.alias}`, `刷新 ${viewed.alias}`)}
+                  disabled={!!busy}
+                  onClick={() => void refresh(viewed.id)}
                 >
-                  <X size={16} />
+                  <RefreshCw size={14} className={busy === viewed.id || busy === 'refresh' ? 'spin' : ''} />
                 </button>
-              </div>
-            </header>
-            {settingsOpen ? (
-              <PreferencesPanel value={preferences} change={changePreferences} />
-            ) : (
-              <main>
-                {message && (
-                  <div className="notification warning" role="alert">
-                    <AlertCircle size={16} />
-                    <span>{message}</span>
-                    <button
-                      className="icon-button"
-                      aria-label={t('Dismiss', '关闭提示')}
-                      onClick={() => setMessage(null)}
-                    >
-                      <X size={15} />
-                    </button>
-                  </div>
-                )}
-                {!board && (
-                  <div className="empty">
-                    {message ? (
-                      <button
-                        className="button"
-                        onClick={() => {
-                          setMessage(null)
-                          void load(true)
-                        }}
-                      >
-                        {t('Retry', '重试')}
-                      </button>
-                    ) : (
-                      <LoaderCircle
-                        className="spin"
-                        size={18}
-                        role="status"
-                        aria-label={t('Loading', '正在读取')}
-                      />
-                    )}
-                  </div>
-                )}
-                {board && (
-                  <>
-                    {(unmanaged || ambiguous || !board.canSwitch || board.cacheError) && (
-                      <div className="notification warning" role="status">
-                        <AlertCircle size={16} />
-                        <span>
-                          {board.cacheError ||
-                            (unmanaged
-                              ? board.liveEmail || t('Unsaved Codex login', '当前登录未保存')
-                              : ambiguous
-                                ? t('Current login matches multiple accounts.', '当前登录匹配多个账号。')
-                                : t('Switching needs setup.', '切换需初始化。'))}
-                        </span>
-                        {unmanaged && (
-                          <button
-                            className="text-button"
-                            disabled={!!busy}
-                            onClick={() => open({ kind: 'import' })}
-                          >
-                            {t('Import', '导入')}
-                          </button>
-                        )}
-                        {!unmanaged && !board.canSwitch && (
-                          <button
-                            className="text-button"
-                            disabled={!!busy}
-                            onClick={() => open({ kind: 'setup' })}
-                          >
-                            {t('Set up', '设置')}
-                          </button>
-                        )}
-                      </div>
-                    )}
-                    {viewed ? (
-                      <UsageHUD
-                        key={viewed.id}
-                        account={viewed}
-                        now={now}
-                        busy={busy}
-                        canSwitch={!ambiguous}
-                        canReconnect={!!board.codexBinary && !busy}
-                        switchTo={(id) => open({ kind: 'switch', id })}
-                        reconnect={(id) => open({ kind: 'reconnect', id })}
-                      />
-                    ) : (
-                      <div className="empty">{t('No accounts', '暂无账号')}</div>
-                    )}
-                    {board.executableError && <p className="footer-note">{board.executableError}</p>}
-                  </>
-                )}
-              </main>
-            )}
-          </div>
+              )}
+              {!showSettings && viewed && (
+                <button
+                  className="icon-button"
+                  title={t('Reconnect', '重新授权')}
+                  aria-label={t('Reconnect', '重新授权')}
+                  aria-expanded={sheet?.kind === 'reconnect'}
+                  disabled={!board?.codexBinary || !!busy}
+                  onClick={() =>
+                    sheet?.kind === 'reconnect' ? closeSheet() : open({ kind: 'reconnect', id: viewed.id })
+                  }
+                >
+                  <KeyRound size={15} />
+                </button>
+              )}
+              {!showSettings && viewed && !viewed.active && (
+                <button
+                  className="icon-button"
+                  title={t('Switch account', '切换账号')}
+                  aria-label={t(`Switch to ${viewed.alias}`, `切换到 ${viewed.alias}`)}
+                  aria-expanded={sheet?.kind === 'switch'}
+                  disabled={!!busy || ambiguous}
+                  onClick={() =>
+                    sheet?.kind === 'switch' ? closeSheet() : open({ kind: 'switch', id: viewed.id })
+                  }
+                >
+                  <ArrowLeftRight size={15} />
+                </button>
+              )}
+              <button
+                className="icon-button"
+                title={t('Collapse', '收起详情')}
+                aria-label={t('Collapse', '收起详情')}
+                disabled={sheetLocked}
+                onClick={() => {
+                  closeSheet(false)
+                  dispatchHUD({ type: 'collapse' })
+                }}
+              >
+                <X size={16} />
+              </button>
+            </div>
+          </header>
           {sheet && (
-            <ActionPanel
+            <InlineAction
               key={sheet.kind}
               locked={sheetLocked}
               onClose={() => closeSheet()}
@@ -663,7 +626,89 @@ function App() {
                   </div>
                 </form>
               )}
-            </ActionPanel>
+            </InlineAction>
+          )}
+          {showSettings ? (
+            <PreferencesPanel value={preferences} change={changePreferences} />
+          ) : (
+            <main>
+              {message && (
+                <div className="notification warning" role="alert">
+                  <AlertCircle size={16} />
+                  <span>{message}</span>
+                  <button
+                    className="icon-button"
+                    aria-label={t('Dismiss', '关闭提示')}
+                    onClick={() => setMessage(null)}
+                  >
+                    <X size={15} />
+                  </button>
+                </div>
+              )}
+              {!board && (
+                <div className="empty">
+                  {message ? (
+                    <button
+                      className="button"
+                      onClick={() => {
+                        setMessage(null)
+                        void load(true)
+                      }}
+                    >
+                      {t('Retry', '重试')}
+                    </button>
+                  ) : (
+                    <LoaderCircle
+                      className="spin"
+                      size={18}
+                      role="status"
+                      aria-label={t('Loading', '正在读取')}
+                    />
+                  )}
+                </div>
+              )}
+              {board && (
+                <>
+                  {(unmanaged || ambiguous || !board.canSwitch || board.cacheError) && (
+                    <div className="notification warning" role="status">
+                      <AlertCircle size={16} />
+                      <span>
+                        {board.cacheError ||
+                          (unmanaged
+                            ? board.liveEmail || t('Unsaved Codex login', '当前登录未保存')
+                            : ambiguous
+                              ? t('Current login matches multiple accounts.', '当前登录匹配多个账号。')
+                              : t('Switching needs setup.', '切换需初始化。'))}
+                      </span>
+                      {unmanaged && (
+                        <button
+                          className="text-button"
+                          disabled={!!busy}
+                          onClick={() => open({ kind: 'import' })}
+                        >
+                          {t('Import', '导入')}
+                        </button>
+                      )}
+                      {!unmanaged && !board.canSwitch && (
+                        <button
+                          className="text-button"
+                          disabled={!!busy}
+                          onClick={() => open({ kind: 'setup' })}
+                        >
+                          {t('Set up', '设置')}
+                        </button>
+                      )}
+                    </div>
+                  )}
+                  {viewed ? (
+                    <UsageHUD key={viewed.id} account={viewed} now={now} />
+                  ) : (
+                    <div className="empty">{t('No accounts', '暂无账号')}</div>
+                  )}
+                  {board.executableError && <p className="footer-note">{board.executableError}</p>}
+                </>
+              )}
+            </main>
           )}
         </div>
       )}

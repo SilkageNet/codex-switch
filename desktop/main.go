@@ -36,7 +36,9 @@ type DesktopService struct {
 	updateTray    func(core.Dashboard)
 	frameMu       sync.Mutex
 	frameSeq      int
-	setFrame      func(string, int)
+	setFrame      func(string, int) HUDPlacement
+	moveFrame     func(int, int, int, int, bool)
+	lastPlacement HUDPlacement
 	preferences   func(string, bool)
 	preferenceMu  sync.Mutex
 	preferenceSeq int
@@ -52,14 +54,21 @@ func (service *DesktopService) ApplyPreferences(language string, alwaysOnTop boo
 	service.preferences(language, alwaysOnTop)
 }
 
-func (service *DesktopService) SetHUDFrame(mode string, accountCount, sequence int) {
+func (service *DesktopService) SetHUDFrame(mode string, accountCount, sequence int) HUDPlacement {
 	service.frameMu.Lock()
 	defer service.frameMu.Unlock()
 	if service.setFrame == nil || sequence <= service.frameSeq {
-		return
+		return service.lastPlacement
 	}
 	service.frameSeq = sequence
-	service.setFrame(mode, accountCount)
+	service.lastPlacement = service.setFrame(mode, accountCount)
+	return service.lastPlacement
+}
+
+func (service *DesktopService) MoveHUD(drag, sequence, dx, dy int, finished bool) {
+	service.frameMu.Lock()
+	defer service.frameMu.Unlock()
+	service.moveFrame(drag, sequence, dx, dy, finished)
 }
 
 func (service *DesktopService) Dashboard() (core.Dashboard, error) {
@@ -144,10 +153,8 @@ func main() {
 		},
 		Mac: application.MacOptions{ApplicationShouldTerminateAfterLastWindowClosed: false},
 	})
-	// Match the CSS inset so the native frame leaves room for the rounded borders.
-	const hudInset = 2
 	w := app.Window.NewWithOptions(application.WebviewWindowOptions{
-		Name: "main", Title: "Codex Switch", URL: "/", Width: 124 + 2*hudInset, Height: 28 + 2*hudInset,
+		Name: "main", Title: "Codex Switch", URL: "/", Width: railWindowWidth, Height: 28 + 2*hudInset,
 		Frameless: true, DisableResize: true,
 		BackgroundType: application.BackgroundTypeTransparent,
 		Mac: application.MacWindow{
@@ -156,32 +163,7 @@ func main() {
 			DisableShadow: true,
 		},
 	})
-	setFrame := func(mode string, accountCount int) {
-		width, height := 124, 28+34*min(6, max(0, accountCount))
-		switch mode {
-		case "preview":
-			width, height = 356, max(height, 124)
-		case "settings":
-			width, height = 432, max(height, 174)
-		case "action":
-			width, height = 576, max(height, 244)
-		case "pinned":
-			width, height = 576, max(height, 372)
-		}
-		width += 2 * hudInset
-		height += 2 * hudInset
-		screen := app.Screen.GetPrimary()
-		if screen == nil {
-			w.SetSize(width, height)
-			return
-		}
-		area := screen.WorkArea
-		insetY := min(44, max(0, area.Height-86))
-		width = min(width, max(1, area.Width-20))
-		height = min(height, max(1, area.Height-insetY-10))
-		w.SetBounds(application.Rect{X: area.X + 10, Y: area.Y + insetY, Width: width, Height: height})
-	}
-	service.setFrame = setFrame
+	configureHUDPlacement(app, w, paths.Root, service)
 	window.Store(w)
 	tray := app.SystemTray.New()
 	if runtime.GOOS == "darwin" {

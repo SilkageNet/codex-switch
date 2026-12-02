@@ -1,10 +1,11 @@
 # Codex Switch desktop
 
-The account rail sits at the left edge of the primary screen. Each ring shows
-the tightest remaining quota. Hover to preview the quota windows and reset
-times, or click for exact values and account actions. Account forms and switch
-confirmation open in the right-hand pane. Escape returns to details, then
-collapses the pane. Switching may ask you to quit Codex.
+The account rail starts at the left edge of the primary screen. Use its grip
+or the detail header to move it. Each ring shows the tightest remaining quota.
+Hover to open the account details and click to pin them. Reconnect and Switch
+are in the detail header and open their controls inline. Press Escape to close
+the inline controls, then press it again to collapse the details. Switching
+may ask you to quit Codex.
 
 While the app runs, saved accounts are refreshed in the background about every
 15 minutes, including when its window is hidden. You can still refresh a single

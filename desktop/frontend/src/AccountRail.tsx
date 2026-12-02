@@ -1,9 +1,9 @@
 import type { CSSProperties } from 'react'
-import { AlertCircle, Check, Clock3, Plus, Settings } from 'lucide-react'
-import { absolute, countdown, t } from './format'
+import { AlertCircle, Check, Clock3, GripHorizontal, Plus, Settings } from 'lucide-react'
+import { t } from './format'
 import { parseDate, primaryRate, remaining, windows, type Account, type Window } from './usage'
 
-export function periodLabel(window: Window) {
+function periodLabel(window: Window) {
   const minutes = window.windowDurationMins
   if (!minutes) return t('Limit', '额度')
   if (minutes % 1440 === 0) return `${minutes / 1440}${t('d', ' 天')}`
@@ -135,6 +135,14 @@ export function AccountRail({
         >
           <Plus size={14} />
         </button>
+        <div
+          className="rail-grip"
+          data-window-drag
+          title={t('Drag to move', '拖动窗口')}
+          aria-label={t('Drag to move', '拖动窗口')}
+        >
+          <GripHorizontal size={16} />
+        </div>
         <button
           type="button"
           title={t('Settings', '设置')}
@@ -147,50 +155,5 @@ export function AccountRail({
         </button>
       </div>
     </aside>
-  )
-}
-
-export function QuotaPreview({ account, now }: { account: Account; now: number }) {
-  const limits = windows(primaryRate(account.usage))
-  const stale = isStale(account, now, limits)
-  return (
-    <section
-      className="quota-preview"
-      aria-label={t(`${account.alias} quota preview`, `${account.alias}额度预览`)}
-    >
-      <header>
-        <strong>{account.alias}</strong>
-        {account.active && <Check size={13} aria-label={t('Active', '当前登录')} />}
-        <ReadingStatus account={account} stale={stale && limits.length > 0} />
-      </header>
-      {limits.map((window, index) => {
-        const value = remaining(window)
-        const period = periodLabel(window)
-        return (
-          <div className="preview-reading" key={index}>
-            <span>{period}</span>
-            <div
-              className={`preview-meter ${stale ? 'cached' : quotaTone(value)}`}
-              title={`${value}%`}
-              role="meter"
-              aria-label={period}
-              aria-valuenow={value}
-              aria-valuemin={0}
-              aria-valuemax={100}
-            >
-              <span style={{ width: `${value}%` }} />
-            </div>
-            <time title={window.resetsAt ? absolute(window.resetsAt) : undefined}>
-              {window.resetsAt
-                ? window.resetsAt * 1000 > now
-                  ? countdown(window.resetsAt, now)
-                  : t('Due', '待更新')
-                : '—'}
-            </time>
-          </div>
-        )
-      })}
-      {limits.length === 0 && <div className="usage-empty">{t('No quota data', '暂无额度')}</div>}
-    </section>
   )
 }

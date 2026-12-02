@@ -1,14 +1,5 @@
 import { useState } from 'react'
-import {
-  Activity,
-  AlertCircle,
-  ArrowLeftRight,
-  ChevronDown,
-  Clock3,
-  Coins,
-  KeyRound,
-  RotateCcw,
-} from 'lucide-react'
+import { Activity, AlertCircle, ChevronDown, Clock3, Coins, RotateCcw } from 'lucide-react'
 import { absolute, compact, countdown, duration, full, t } from './format'
 import {
   expires,
@@ -162,23 +153,7 @@ function AccountCredits({ account, now }: { account: Account; now: number }) {
   )
 }
 
-export function UsageHUD({
-  account,
-  now,
-  busy,
-  canSwitch,
-  canReconnect,
-  switchTo,
-  reconnect,
-}: {
-  account: Account
-  now: number
-  busy: string
-  canSwitch: boolean
-  canReconnect: boolean
-  switchTo: (id: string) => void
-  reconnect: (id: string) => void
-}) {
+export function UsageHUD({ account, now }: { account: Account; now: number }) {
   const usage = account.usage
   const primary = primaryRate(usage)
   const primaryRows = windows(primary).map((window) => ({ name: quotaWindowLabel(window), window }))
@@ -220,28 +195,6 @@ export function UsageHUD({
       )}
       <AccountCredits account={account} now={now} />
       <TokenActivity key={account.id} account={account} now={now} />
-      <footer className="hud-actions">
-        <button
-          className="icon-button"
-          disabled={!canReconnect}
-          title={t('Reconnect', '重新授权')}
-          aria-label={t('Reconnect', '重新授权')}
-          onClick={() => reconnect(account.id)}
-        >
-          <KeyRound size={15} />
-        </button>
-        {!account.active && (
-          <button
-            className="button use-button"
-            disabled={!!busy || !canSwitch}
-            aria-label={t(`Switch to ${account.alias}`, `切换到 ${account.alias}`)}
-            onClick={() => switchTo(account.id)}
-          >
-            <ArrowLeftRight size={14} />
-            {t('Switch', '切换')}
-          </button>
-        )}
-      </footer>
     </section>
   )
 }
