@@ -75,6 +75,8 @@ if (windows) {
     arch,
     '-icon',
     join(bin, 'App.ico'),
+    '-manifest',
+    join(root, 'assets', 'windows.manifest'),
     '-out',
     `rsrc_windows_${arch}.syso`,
   ])
