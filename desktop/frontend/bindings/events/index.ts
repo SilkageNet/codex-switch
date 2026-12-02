@@ -18,3 +18,8 @@ export const AccountSelected = "account-selected";
  */
 export const RefreshAllRequested = "refresh-all-requested";
 
+/**
+ * Name of the custom event "usage-updated".
+ */
+export const UsageUpdated = "usage-updated";
+

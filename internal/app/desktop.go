@@ -37,7 +37,9 @@ type DesktopSwitch struct {
 	Message string `json:"message,omitempty"`
 }
 
-func DesktopTraySummary(account accountView) string {
+const DesktopRefreshInterval = 15 * time.Minute
+
+func DesktopTraySummary(account accountView, chinese bool) string {
 	if account.Usage == nil || account.Usage.Status == "unavailable" {
 		return account.Alias + "  ·  —"
 	}
@@ -50,10 +52,12 @@ func DesktopTraySummary(account accountView) string {
 		if window == nil || window.WindowDurationMins == nil {
 			continue
 		}
-		label += fmt.Sprintf("  ·  %s %d%%", compactMinutes(*window.WindowDurationMins), min(100, max(0, 100-window.UsedPercent)))
-	}
-	if account.Usage.Status == "stale" || account.Usage.Error != "" {
-		label += "  ·  cached"
+		minutes := *window.WindowDurationMins
+		period := compactMinutes(minutes)
+		if chinese {
+			period = strings.NewReplacer("d", "天", "h", "小时", "m", "分钟").Replace(period)
+		}
+		label += fmt.Sprintf("  ·  %s %d%%", period, min(100, max(0, 100-window.UsedPercent)))
 	}
 	return label
 }
@@ -107,6 +111,14 @@ func (options Options) DesktopDashboard() (Dashboard, error) {
 }
 
 func (options Options) DesktopRefresh(ctx context.Context, id string) (Dashboard, error) {
+	return options.desktopRefresh(ctx, id, false)
+}
+
+func (options Options) DesktopRefreshInBackground(ctx context.Context, id string) (Dashboard, error) {
+	return options.desktopRefresh(ctx, id, true)
+}
+
+func (options Options) desktopRefresh(ctx context.Context, id string, background bool) (Dashboard, error) {
 	runtime, err := options.loadRuntime(false)
 	if err != nil {
 		return Dashboard{}, err
@@ -125,7 +137,12 @@ func (options Options) DesktopRefresh(ctx context.Context, id string) (Dashboard
 		}
 	}
 	if len(ids) > 0 {
-		if _, err := runtime.usageService(options.Version).Refresh(ctx, ids); err != nil {
+		usage := runtime.usageService(options.Version)
+		if background {
+			usage.QueryAttempts = 1
+			usage.QueryTimeout = 8 * time.Second
+		}
+		if _, err := usage.Refresh(ctx, ids); err != nil {
 			return Dashboard{}, err
 		}
 	}

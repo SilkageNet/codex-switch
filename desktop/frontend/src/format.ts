@@ -1,12 +1,19 @@
-const zh = navigator.language.toLowerCase().startsWith('zh')
-export const t = (en: string, cn: string) => (zh ? cn : en)
+export type Language = 'en' | 'zh-CN'
+let language: Language = 'en'
+
+export function setLanguage(value: Language) {
+  language = value
+}
+
+export const t = (en: string, cn: string) => (language === 'zh-CN' ? cn : en)
 export const compact = (value?: number | null) =>
   value == null
     ? '—'
-    : new Intl.NumberFormat(t('en', 'zh-CN'), { notation: 'compact', maximumFractionDigits: 1 }).format(value)
-export const full = (value?: number | null) => (value == null ? '—' : new Intl.NumberFormat().format(value))
+    : new Intl.NumberFormat(language, { notation: 'compact', maximumFractionDigits: 1 }).format(value)
+export const full = (value?: number | null) =>
+  value == null ? '—' : new Intl.NumberFormat(language).format(value)
 export const absolute = (seconds: number) =>
-  new Intl.DateTimeFormat(undefined, {
+  new Intl.DateTimeFormat(language, {
     month: 'short',
     day: 'numeric',
     hour: 'numeric',
@@ -46,5 +53,5 @@ export function age(date: Date, now: number) {
       : elapsed < 1440
         ? ([Math.floor(elapsed / 60), 'hour'] as const)
         : ([Math.floor(elapsed / 1440), 'day'] as const)
-  return new Intl.RelativeTimeFormat(undefined, { style: 'short' }).format(-number, unit)
+  return new Intl.RelativeTimeFormat(language, { style: 'short' }).format(-number, unit)
 }

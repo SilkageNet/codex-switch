@@ -10,6 +10,7 @@ declare module "@wailsio/runtime" {
         interface CustomEvents {
             "account-selected": string;
             "refresh-all-requested": void;
+            "usage-updated": void;
         }
     }
 }

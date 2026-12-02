@@ -1,5 +1,5 @@
 import type { CSSProperties } from 'react'
-import { AlertCircle, Check, Plus } from 'lucide-react'
+import { AlertCircle, Check, Clock3, Plus, Settings } from 'lucide-react'
 import { absolute, countdown, t } from './format'
 import { parseDate, primaryRate, remaining, windows, type Account, type Window } from './usage'
 
@@ -11,26 +11,37 @@ export function periodLabel(window: Window) {
   return `${minutes}${t('m', ' 分钟')}`
 }
 
-function isStale(account: Account, window: Window | undefined, now: number) {
+function isStale(account: Account, now: number, limits: Window[]) {
   const snapshot = parseDate(account.usage?.fetchedAt)
   return Boolean(
     account.usage?.error ||
     !snapshot ||
-    now - snapshot.valueOf() > 300000 ||
-    (window?.resetsAt && window.resetsAt * 1000 <= now),
+    now - snapshot.valueOf() > 17 * 60000 ||
+    limits.some((window) => window.resetsAt && window.resetsAt * 1000 <= now),
   )
 }
 
+const quotaTone = (value: number) => (value <= 10 ? 'critical' : value <= 30 ? 'low' : 'healthy')
+
 function railReading(account: Account, now: number) {
-  const window = windows(primaryRate(account.usage)).sort((a, b) => b.usedPercent - a.usedPercent)[0]
+  const limits = windows(primaryRate(account.usage))
+  const window = limits.slice().sort((a, b) => b.usedPercent - a.usedPercent)[0]
   const value = window ? remaining(window) : null
-  const stale = isStale(account, window, now)
+  const stale = isStale(account, now, limits)
   return {
     window,
     value,
     stale,
-    tone: stale || value === null ? 'cached' : value <= 10 ? 'critical' : value <= 30 ? 'low' : 'healthy',
+    tone: stale || value === null ? 'cached' : quotaTone(value),
   }
+}
+
+function ReadingStatus({ account, stale }: { account: Account; stale: boolean }) {
+  if (account.usage?.error)
+    return <AlertCircle className="reading-status" size={12} aria-label={t('Refresh failed', '刷新失败')} />
+  if (stale)
+    return <Clock3 className="reading-status" size={12} aria-label={t('Previous reading', '上次读取')} />
+  return null
 }
 
 export function AccountRail({
@@ -43,6 +54,8 @@ export function AccountRail({
   unhover,
   select,
   add,
+  settings,
+  settingsOpen,
 }: {
   accounts: Account[]
   selected?: string | null
@@ -53,6 +66,8 @@ export function AccountRail({
   unhover: (id: string) => void
   select: (id: string) => void
   add: () => void
+  settings: () => void
+  settingsOpen: boolean
 }) {
   return (
     <aside
@@ -83,7 +98,7 @@ export function AccountRail({
               key={account.id}
               className={`rail-account ${tone}`}
               aria-label={label}
-              title={`${label} · ${description}`}
+              aria-description={description}
               aria-pressed={selected === account.id}
               onPointerEnter={(event) => {
                 if (event.pointerType === 'mouse' || event.pointerType === 'pen') hover(account.id)
@@ -101,29 +116,38 @@ export function AccountRail({
                 <span>{Array.from(account.alias)[0]?.toLocaleUpperCase() || '?'}</span>
                 {account.active && <Check className="rail-active" size={10} aria-hidden />}
               </span>
-              <span className="rail-caption">
-                <strong>{account.alias}</strong>
-                <small>{description}</small>
-              </span>
+              <strong className="rail-caption">{account.alias}</strong>
+              <ReadingStatus account={account} stale={stale && value !== null} />
             </button>
           )
         })}
       </nav>
-      <button
-        type="button"
-        className="rail-add"
-        title={t('Add account', '添加账号')}
-        aria-label={t('Add account', '添加账号')}
-        onClick={add}
-      >
-        <Plus size={13} />
-      </button>
+      <div className="rail-actions">
+        <button
+          type="button"
+          title={t('Add account', '添加账号')}
+          aria-label={t('Add account', '添加账号')}
+          onClick={add}
+        >
+          <Plus size={14} />
+        </button>
+        <button
+          type="button"
+          title={t('Settings', '设置')}
+          aria-label={t('Settings', '设置')}
+          aria-expanded={settingsOpen}
+          onClick={settings}
+        >
+          <Settings size={13} />
+        </button>
+      </div>
     </aside>
   )
 }
 
 export function QuotaPreview({ account, now }: { account: Account; now: number }) {
   const limits = windows(primaryRate(account.usage))
+  const stale = isStale(account, now, limits)
   return (
     <section
       className="quota-preview"
@@ -132,26 +156,35 @@ export function QuotaPreview({ account, now }: { account: Account; now: number }
       <header>
         <strong>{account.alias}</strong>
         {account.active && <Check size={13} aria-label={t('Active', '当前登录')} />}
-        {isStale(account, undefined, now) && limits.length > 0 && <small>{t('Cached', '缓存')}</small>}
+        <ReadingStatus account={account} stale={stale && limits.length > 0} />
       </header>
-      {account.usage?.error && (
-        <AlertCircle className="preview-warning" size={13} aria-label={t('Refresh failed', '刷新失败')}>
-          <title>{account.usage.error}</title>
-        </AlertCircle>
-      )}
-      {limits.map((window, index) => (
-        <div className="preview-reading" key={index}>
-          <span>{periodLabel(window)}</span>
-          <strong>{remaining(window)}%</strong>
-          <time title={window.resetsAt ? absolute(window.resetsAt) : undefined}>
-            {window.resetsAt
-              ? window.resetsAt * 1000 > now
-                ? countdown(window.resetsAt, now)
-                : t('Due', '待刷新')
-              : '—'}
-          </time>
-        </div>
-      ))}
+      {limits.map((window, index) => {
+        const value = remaining(window)
+        const period = periodLabel(window)
+        return (
+          <div className="preview-reading" key={index}>
+            <span>{period}</span>
+            <div
+              className={`preview-meter ${stale ? 'cached' : quotaTone(value)}`}
+              title={`${value}%`}
+              role="meter"
+              aria-label={period}
+              aria-valuenow={value}
+              aria-valuemin={0}
+              aria-valuemax={100}
+            >
+              <span style={{ width: `${value}%` }} />
+            </div>
+            <time title={window.resetsAt ? absolute(window.resetsAt) : undefined}>
+              {window.resetsAt
+                ? window.resetsAt * 1000 > now
+                  ? countdown(window.resetsAt, now)
+                  : t('Due', '待更新')
+                : '—'}
+            </time>
+          </div>
+        )
+      })}
       {limits.length === 0 && <div className="usage-empty">{t('No quota data', '暂无额度')}</div>}
     </section>
   )

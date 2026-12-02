@@ -9,6 +9,10 @@ import { Call as $Call, CancellablePromise as $CancellablePromise } from "@wails
 // @ts-ignore: Unused imports
 import * as app$0 from "../internal/app/models.js";
 
+export function ApplyPreferences(language: string, alwaysOnTop: boolean, sequence: number): $CancellablePromise<void> {
+    return $Call.ByID(4068580615, language, alwaysOnTop, sequence);
+}
+
 export function Dashboard(): $CancellablePromise<app$0.Dashboard> {
     return $Call.ByID(3412694875);
 }

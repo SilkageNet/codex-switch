@@ -26,15 +26,30 @@ var version = "dev"
 func init() {
 	application.RegisterEvent[string]("account-selected")
 	application.RegisterEvent[application.Void]("refresh-all-requested")
+	application.RegisterEvent[application.Void]("usage-updated")
 }
 
 type DesktopService struct {
-	options    core.Options
-	mutating   sync.Mutex
-	updateTray func(core.Dashboard)
-	frameMu    sync.Mutex
-	frameSeq   int
-	setFrame   func(string, int)
+	options       core.Options
+	foreground    sync.Mutex
+	mutating      sync.Mutex
+	updateTray    func(core.Dashboard)
+	frameMu       sync.Mutex
+	frameSeq      int
+	setFrame      func(string, int)
+	preferences   func(string, bool)
+	preferenceMu  sync.Mutex
+	preferenceSeq int
+}
+
+func (service *DesktopService) ApplyPreferences(language string, alwaysOnTop bool, sequence int) {
+	service.preferenceMu.Lock()
+	defer service.preferenceMu.Unlock()
+	if sequence <= service.preferenceSeq {
+		return
+	}
+	service.preferenceSeq = sequence
+	service.preferences(language, alwaysOnTop)
 }
 
 func (service *DesktopService) SetHUDFrame(mode string, accountCount, sequence int) {
@@ -56,23 +71,26 @@ func (service *DesktopService) Dashboard() (core.Dashboard, error) {
 }
 
 func (service *DesktopService) Refresh(ctx context.Context, id string) (core.Dashboard, error) {
-	if !service.mutating.TryLock() {
-		return core.Dashboard{}, errors.New("another operation is in progress")
-	}
-	defer service.mutating.Unlock()
-	view, err := service.options.DesktopRefresh(ctx, id)
-	if err == nil && service.updateTray != nil {
-		service.updateTray(view)
-	}
+	var view core.Dashboard
+	err := service.run(func() error {
+		var err error
+		view, err = service.options.DesktopRefresh(ctx, id)
+		if err == nil {
+			service.updateTray(view)
+		}
+		return err
+	})
 	return view, err
 }
 
 func (service *DesktopService) Switch(ctx context.Context, id string, requestQuit bool) (core.DesktopSwitch, error) {
-	if !service.mutating.TryLock() {
-		return core.DesktopSwitch{}, errors.New("another operation is in progress")
-	}
-	defer service.mutating.Unlock()
-	return service.options.DesktopSwitchAccount(ctx, id, requestQuit)
+	var result core.DesktopSwitch
+	err := service.run(func() error {
+		var err error
+		result, err = service.options.DesktopSwitchAccount(ctx, id, requestQuit)
+		return err
+	})
+	return result, err
 }
 
 func (service *DesktopService) Login(ctx context.Context, alias, id string) error {
@@ -88,9 +106,11 @@ func (service *DesktopService) EnableSwitching() error {
 }
 
 func (service *DesktopService) run(action func() error) error {
-	if !service.mutating.TryLock() {
+	if !service.foreground.TryLock() {
 		return errors.New("another operation is in progress")
 	}
+	defer service.foreground.Unlock()
+	service.mutating.Lock()
 	defer service.mutating.Unlock()
 	return action()
 }
@@ -101,6 +121,8 @@ func main() {
 		log.Fatal(err)
 	}
 	service := &DesktopService{options: core.Options{Version: version}}
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
 	var window atomic.Pointer[application.WebviewWindow]
 	show := func() {
 		if active := window.Load(); active != nil {
@@ -111,10 +133,11 @@ func main() {
 	}
 	icon := branding.PNG(128, false)
 	app := application.New(application.Options{
-		Name:     "Codex Switch",
-		Icon:     icon,
-		Assets:   application.AssetOptions{Handler: application.BundledAssetFileServer(assets)},
-		Services: []application.Service{application.NewService(service)},
+		Name:       "Codex Switch",
+		Icon:       icon,
+		Assets:     application.AssetOptions{Handler: application.BundledAssetFileServer(assets)},
+		Services:   []application.Service{application.NewService(service)},
+		OnShutdown: cancel,
 		SingleInstance: &application.SingleInstanceOptions{
 			UniqueID:               fmt.Sprintf("net.silkage.codex-switch.%x", sha256.Sum256([]byte(paths.Root))),
 			OnSecondInstanceLaunch: func(application.SecondInstanceData) { show() },
@@ -123,7 +146,7 @@ func main() {
 	})
 	w := app.Window.NewWithOptions(application.WebviewWindowOptions{
 		Name: "main", Title: "Codex Switch", URL: "/", Width: 124, Height: 28,
-		Frameless: true, AlwaysOnTop: true, DisableResize: true,
+		Frameless: true, DisableResize: true,
 		BackgroundType: application.BackgroundTypeTransparent,
 		Mac: application.MacWindow{
 			Backdrop:      application.MacBackdropTransparent,
@@ -136,6 +159,8 @@ func main() {
 		switch mode {
 		case "preview":
 			width, height = 356, max(height, 124)
+		case "settings":
+			width, height = 432, max(height, 174)
 		case "pinned":
 			width, height = 576, max(height, 372)
 		}
@@ -160,7 +185,7 @@ func main() {
 	}
 	tray.SetTooltip("Codex Switch")
 	tray.OnClick(func() {
-		if w.IsVisible() {
+		if w.IsVisible() && w.IsFocused() {
 			w.Hide()
 		} else {
 			show()
@@ -168,12 +193,12 @@ func main() {
 	})
 	var lastMenu string
 	var trayMu sync.Mutex
-	service.updateTray = func(view core.Dashboard) {
-		trayMu.Lock()
-		defer trayMu.Unlock()
-		key := fmt.Sprint(view.CanSwitch, view.LiveState)
+	var trayView core.Dashboard
+	var chinese bool
+	buildMenu := func(view core.Dashboard) {
+		key := fmt.Sprint(chinese, view.CanSwitch, view.LiveState)
 		for _, account := range view.Accounts {
-			key += fmt.Sprint(account.ID, account.Active, core.DesktopTraySummary(account))
+			key += fmt.Sprint(account.ID, account.Active, core.DesktopTraySummary(account, chinese))
 		}
 		if lastMenu == key {
 			return
@@ -181,16 +206,23 @@ func main() {
 		lastMenu = key
 		menu := app.NewMenu()
 		tooltip := "Codex Switch"
-		menu.Add("Open Codex Switch").OnClick(func(*application.Context) { show() })
+		label := func(en, zh string) string {
+			if chinese {
+				return zh
+			}
+			return en
+		}
+		menu.Add(label("Open Codex Switch", "打开 Codex Switch")).OnClick(func(*application.Context) { show() })
+		menu.Add(label("Hide window", "隐藏窗口")).OnClick(func(*application.Context) { w.Hide() })
 		if len(view.Accounts) > 0 {
-			menu.Add("Refresh all accounts").OnClick(func(*application.Context) {
+			menu.Add(label("Refresh all accounts", "刷新所有账号")).OnClick(func(*application.Context) {
 				show()
 				w.EmitEvent("refresh-all-requested")
 			})
 			menu.AddSeparator()
 		}
 		for _, account := range view.Accounts {
-			label := core.DesktopTraySummary(account)
+			label := core.DesktopTraySummary(account, chinese)
 			if account.Active {
 				tooltip += " · " + label
 				label = "✓  " + label
@@ -202,10 +234,26 @@ func main() {
 		}
 		tray.SetTooltip(tooltip)
 		menu.AddSeparator()
-		menu.Add("Quit Codex Switch").OnClick(func(*application.Context) { app.Quit() })
+		menu.Add(label("Quit Codex Switch", "退出 Codex Switch")).OnClick(func(*application.Context) { app.Quit() })
 		tray.SetMenu(menu)
 	}
+	service.updateTray = func(view core.Dashboard) {
+		trayMu.Lock()
+		defer trayMu.Unlock()
+		trayView = view
+		buildMenu(view)
+	}
+	service.preferences = func(language string, alwaysOnTop bool) {
+		w.SetAlwaysOnTop(alwaysOnTop)
+		trayMu.Lock()
+		defer trayMu.Unlock()
+		chinese = language == "zh-CN"
+		buildMenu(trayView)
+	}
 	service.updateTray(core.Dashboard{})
+	app.Event.OnApplicationEvent(events.Common.ApplicationStarted, func(*application.ApplicationEvent) {
+		go service.refreshInBackground(ctx, func() { w.EmitEvent("usage-updated") })
+	})
 	w.RegisterHook(events.Common.WindowClosing, func(event *application.WindowEvent) {
 		event.Cancel()
 		w.Hide()

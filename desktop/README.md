@@ -1,11 +1,18 @@
 # Codex Switch desktop
 
-The account rail sits at the left edge of the primary screen. Hover an account
-to preview cached quotas and reset times. Click to pin its details, or press
-Escape to collapse them. Refresh updates the selected account; Switch opens a
-confirmation and may ask you to quit Codex. The menu bar or tray icon toggles
-the rail. Right-click it for the native menu, including Refresh all accounts,
-cached quota, and Quit.
+The account rail sits at the left edge of the primary screen. Each ring shows
+the tightest remaining quota. Hover to preview the quota windows and reset
+times, or click for exact values and account actions. Press Escape to collapse
+the details. Switch opens a confirmation and may ask you to quit Codex.
+
+While the app runs, saved accounts are refreshed in the background about every
+15 minutes, including when its window is hidden. You can still refresh a single
+account from its details or refresh all accounts from the native menu.
+
+Click the menu bar or tray icon to bring the window forward. Click it again
+while the window has focus to hide it, or use Hide window from the right-click
+menu. Settings in the rail let you choose the language and appearance and opt
+in to keeping the window on top. Preferences are saved on this device.
 
 The app reads the CLI's vault and usage cache. Existing users can open the app
 directly. To get started with a new vault, add an account through the official
