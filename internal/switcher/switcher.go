@@ -41,6 +41,8 @@ type Result struct {
 	Alias              string `json:"alias"`
 }
 
+var ErrCodexRunning = errors.New("codex is still running")
+
 func (service Service) Use(alias string, allowRunning bool) (Result, error) {
 	lock, err := service.acquireLock()
 	if err != nil {
@@ -262,7 +264,7 @@ func (service Service) ensureStopped(allowRunning bool) error {
 	if len(running) == 0 {
 		return nil
 	}
-	return fmt.Errorf("codex is still running (PID %d, %s); close it before switching or explicitly pass --allow-running", running[0].PID, running[0].Command)
+	return fmt.Errorf("%w (PID %d, %s); close it before switching or explicitly pass --allow-running", ErrCodexRunning, running[0].PID, running[0].Command)
 }
 
 func (service Service) readLive() (authschema.Document, bool, error) {

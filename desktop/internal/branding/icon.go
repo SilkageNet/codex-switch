@@ -1,0 +1,58 @@
+package branding
+
+import (
+	"bytes"
+	"image"
+	"image/color"
+	"image/png"
+	"math"
+)
+
+func PNG(size int, template bool) []byte {
+	icon := image.NewNRGBA(image.Rect(0, 0, size, size))
+	for y := 0; y < size; y++ {
+		for x := 0; x < size; x++ {
+			var r, g, b, a int
+			for sy := 0; sy < 3; sy++ {
+				for sx := 0; sx < 3; sx++ {
+					pixel := sample((float64(x)+(float64(sx)+.5)/3)/float64(size), (float64(y)+(float64(sy)+.5)/3)/float64(size), template)
+					if pixel.A > 0 {
+						r += int(pixel.R)
+						g += int(pixel.G)
+						b += int(pixel.B)
+						a++
+					}
+				}
+			}
+			if a > 0 {
+				icon.SetNRGBA(x, y, color.NRGBA{R: uint8(r / a), G: uint8(g / a), B: uint8(b / a), A: uint8(a * 255 / 9)})
+			}
+		}
+	}
+	var result bytes.Buffer
+	_ = png.Encode(&result, icon)
+	return result.Bytes()
+}
+
+func sample(x, y float64, template bool) color.NRGBA {
+	if template {
+		x, y = .5+(x-.5)*.65, .5+(y-.5)*.65
+	}
+	x0, y0 := x, y
+	if y > .5 {
+		x, y = 1-x, 1-y
+	}
+	if stroke(x, y, .27, .39, .72, .39) || stroke(x, y, .72, .39, .61, .28) || stroke(x, y, .72, .39, .61, .50) {
+		return color.NRGBA{R: 254, G: 255, B: 252, A: 255}
+	}
+	if template || math.Hypot(max(0, math.Abs(x0-.5)-.25), max(0, math.Abs(y0-.5)-.25)) > .20 {
+		return color.NRGBA{}
+	}
+	return color.NRGBA{R: uint8(86 + 32*y0), G: uint8(57 + 12*y0), B: uint8(225 + 24*y0), A: 255}
+}
+
+func stroke(x, y, ax, ay, bx, by float64) bool {
+	dx, dy := bx-ax, by-ay
+	fraction := min(1, max(0, ((x-ax)*dx+(y-ay)*dy)/(dx*dx+dy*dy)))
+	return math.Hypot(x-ax-fraction*dx, y-ay-fraction*dy) < .031
+}

@@ -1,6 +1,7 @@
 package codexlogin
 
 import (
+	"context"
 	"fmt"
 	"io"
 	"os"
@@ -108,6 +109,10 @@ func isWindowsDesktopBundle(path string) bool {
 }
 
 func (runner Runner) Login(deviceAuth bool) (authschema.Document, error) {
+	return runner.LoginContext(context.Background(), deviceAuth)
+}
+
+func (runner Runner) LoginContext(ctx context.Context, deviceAuth bool) (authschema.Document, error) {
 	temporaryHome, err := os.MkdirTemp("", "codex-switch-login-*")
 	if err != nil {
 		return authschema.Document{}, fmt.Errorf("create temporary CODEX_HOME: %w", err)
@@ -122,12 +127,15 @@ func (runner Runner) Login(deviceAuth bool) (authschema.Document, error) {
 	if deviceAuth {
 		args = append(args, "--device-auth")
 	}
-	command := exec.Command(runner.Binary, args...)
+	command := exec.CommandContext(ctx, runner.Binary, args...)
 	command.Env = withEnvironment(os.Environ(), "CODEX_HOME", temporaryHome)
 	command.Stdin = runner.Stdin
 	command.Stdout = runner.Stdout
 	command.Stderr = runner.Stderr
 	if err := command.Run(); err != nil {
+		if ctx.Err() != nil {
+			return authschema.Document{}, ctx.Err()
+		}
 		return authschema.Document{}, fmt.Errorf("official codex login failed: %w", err)
 	}
 	data, err := atomicfile.ReadLimited(filepath.Join(temporaryHome, "auth.json"), 2<<20)

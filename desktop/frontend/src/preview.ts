@@ -1,0 +1,99 @@
+import type { Board, Usage } from './usage'
+
+const now = Date.now()
+const unix = Math.floor(now / 1000)
+const sample = [182, 310, 97, 341, 228, 422, 290, 350, 391, 132, 495, 274, 382, 213]
+function usage(short: number, week: number, tokens: number): Usage {
+  return {
+    status: 'fresh',
+    fetchedAt: new Date(now).toISOString(),
+    planType: 'pro',
+    rateLimits: {
+      rateLimits: {
+        primary: { usedPercent: short, windowDurationMins: 300, resetsAt: unix + 8350 },
+        secondary: { usedPercent: week, windowDurationMins: 10080, resetsAt: unix + 405400 },
+        credits: { hasCredits: true, unlimited: false, balance: '61287' },
+      },
+      rateLimitResetCredits: {
+        availableCount: 2,
+        credits: [{ status: 'available', resetType: 'full', expiresAt: unix + 1036800 }],
+      },
+    },
+    tokenUsage: {
+      summary: { lifetimeTokens: tokens, peakDailyTokens: 495e6, currentStreakDays: 6 },
+      dailyUsageBuckets: sample.map((value, index) => ({
+        startDate: new Date(now - (13 - index) * 864e5).toISOString().slice(0, 10),
+        tokens: value * 1e6,
+      })),
+    },
+  }
+}
+
+const board: Board = {
+  canSwitch: true,
+  canOpenCodex: true,
+  canRequestQuit: true,
+  codexBinary: '/example/codex',
+  accounts: [
+    {
+      id: 'personal',
+      active: true,
+      alias: 'Personal',
+      email: 'personal@example.com',
+      usage: usage(24, 67, 16.4e9),
+    },
+    { id: 'studio', active: false, alias: 'Studio', email: 'studio@example.com', usage: usage(9, 12, 3.8e9) },
+    {
+      id: 'lab',
+      active: false,
+      alias: 'Lab',
+      email: 'lab@example.com',
+      usage: {
+        ...usage(62, 95, 7.6e9),
+        fetchedAt: new Date(now - 26 * 60000).toISOString(),
+        error: 'Sign in again to refresh this account.',
+      },
+    },
+  ],
+}
+
+let simulatedQuitFailure = true
+
+export const preview = {
+  async Dashboard() {
+    return structuredClone(board)
+  },
+  async Refresh(id: string) {
+    for (const item of board.accounts)
+      if (!id || item.id === id) {
+        if (!item.usage) item.usage = usage(0, 0, 0)
+        if (!item.usage.error) item.usage.fetchedAt = new Date().toISOString()
+      }
+    return structuredClone(board)
+  },
+  async Switch(id: string, quit: boolean) {
+    if (!quit || simulatedQuitFailure) {
+      simulatedQuitFailure = false
+      return { status: 'needs-exit' }
+    }
+    board.accounts.forEach((item) => {
+      item.active = item.id === id
+    })
+    return { status: 'done' }
+  },
+  async Login(alias: string, id: string) {
+    if (id) {
+      const account = board.accounts.find((item) => item.id === id)
+      if (account?.usage) delete account.usage.error
+    } else board.accounts.push({ id: alias, alias, active: false })
+  },
+  async Import(alias: string) {
+    board.accounts.forEach((item) => {
+      item.active = false
+    })
+    board.accounts.push({ id: alias, alias, active: true })
+  },
+  async EnableSwitching() {
+    board.canSwitch = true
+  },
+}

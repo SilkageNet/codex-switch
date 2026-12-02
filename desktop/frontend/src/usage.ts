@@ -1,0 +1,90 @@
+export type Window = { usedPercent: number; windowDurationMins?: number | null; resetsAt?: number | null }
+export type Rate = {
+  limitId?: string | null
+  limitName?: string | null
+  primary?: Window | null
+  secondary?: Window | null
+  credits?: { hasCredits: boolean; unlimited: boolean; balance?: string | null } | null
+  individualLimit?: { limit: string; used: string; remainingPercent: number; resetsAt: number } | null
+}
+type Bucket = { startDate: string; tokens: number }
+export type Usage = {
+  status: string
+  fetchedAt?: string
+  planType?: string
+  error?: string
+  partial?: string[] | null
+  rateLimits?: {
+    rateLimits: Rate
+    rateLimitsByLimitId?: Record<string, Rate | undefined> | null
+    rateLimitResetCredits?: {
+      availableCount: number
+      credits?:
+        { status: string; resetType: string; expiresAt?: number | null; title?: string | null }[] | null
+    } | null
+  } | null
+  tokenUsage?: {
+    summary: {
+      lifetimeTokens?: number | null
+      peakDailyTokens?: number | null
+      currentStreakDays?: number | null
+      longestStreakDays?: number | null
+      longestRunningTurnSec?: number | null
+    }
+    dailyUsageBuckets?: Bucket[] | null
+  } | null
+}
+export type Account = { id: string; alias: string; email?: string; active: boolean; usage?: Usage | null }
+export type Board = {
+  accounts: Account[]
+  liveEmail?: string
+  liveState?: string
+  canSwitch: boolean
+  canOpenCodex: boolean
+  canRequestQuit: boolean
+  codexBinary?: string
+  executableError?: string
+  cacheError?: string
+}
+
+export function primaryRate(usage?: Usage | null) {
+  return usage?.rateLimits?.rateLimitsByLimitId?.codex ?? usage?.rateLimits?.rateLimits
+}
+
+export function windows(rate?: Rate | null) {
+  return [rate?.primary, rate?.secondary]
+    .filter((window): window is Window => window != null)
+    .sort((a, b) => (a.windowDurationMins ?? Infinity) - (b.windowDurationMins ?? Infinity))
+}
+
+export function remaining(window: Window) {
+  return Math.max(0, Math.min(100, 100 - window.usedPercent))
+}
+
+export function parseDate(value?: string) {
+  return value && !value.startsWith('0001-') && Number.isFinite(Date.parse(value)) ? new Date(value) : null
+}
+
+export function expires(usage?: Usage | null, now = Date.now()) {
+  const timestamps = (usage?.rateLimits?.rateLimitResetCredits?.credits ?? [])
+    .filter(
+      (credit) =>
+        credit.status.toLowerCase() === 'available' &&
+        credit.expiresAt != null &&
+        credit.expiresAt * 1000 > now,
+    )
+    .map((credit) => credit.expiresAt!)
+  return timestamps.length > 0 ? Math.min(...timestamps) : null
+}
+
+export function trend(buckets: Bucket[] | null | undefined, end: Date, days = 14) {
+  const byDay = new Map((buckets ?? []).map((bucket) => [bucket.startDate.slice(0, 10), bucket.tokens]))
+  const result = Array.from({ length: days }, (_, index) => {
+    const date = new Date(
+      Date.UTC(end.getUTCFullYear(), end.getUTCMonth(), end.getUTCDate() - days + index + 1),
+    )
+    const key = date.toISOString().slice(0, 10)
+    return { day: key, tokens: byDay.get(key) ?? null }
+  })
+  return result.some((bucket) => bucket.tokens != null) ? result : []
+}

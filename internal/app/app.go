@@ -23,8 +23,6 @@ import (
 	"github.com/SilkageNet/codex-switch/internal/codexusage"
 	appconfig "github.com/SilkageNet/codex-switch/internal/config"
 	"github.com/SilkageNet/codex-switch/internal/doctor"
-	"github.com/SilkageNet/codex-switch/internal/launcher"
-	"github.com/SilkageNet/codex-switch/internal/process"
 	"github.com/SilkageNet/codex-switch/internal/projectstate"
 	"github.com/SilkageNet/codex-switch/internal/secretstore"
 	appstate "github.com/SilkageNet/codex-switch/internal/state"
@@ -623,46 +621,16 @@ func newUseCommand(options *Options) *cobra.Command {
 		Use:   "use <alias>",
 		Short: "Atomically switch the active Codex account",
 		Args:  cobra.ExactArgs(1),
-		RunE: func(_ *cobra.Command, args []string) error {
+		RunE: func(command *cobra.Command, args []string) error {
 			runtime, err := options.loadRuntime(false)
 			if err != nil {
 				return err
 			}
-			result, err := runtime.switcher().Use(args[0], allowRunning)
+			result, err := runtime.switchAccount(command.Context(), options.Version, args[0], allowRunning, launch)
 			if err != nil {
 				return err
 			}
-			var projectRepair *projectstate.Result
-			var projectWarning string
-			inspection, inspectErr := runtime.projectService(options.Version).Inspect()
-			if inspectErr != nil {
-				projectWarning = "Project migration status could not be inspected: " + inspectErr.Error()
-			} else {
-				running, detectErr := process.DetectCodex()
-				switch {
-				case detectErr != nil:
-					if inspection.NeedsRepair {
-						projectWarning = "Shared project state needs repair; run 'codex-switch project repair' after closing Codex."
-					}
-				case allowRunning || len(running) > 0:
-					if inspection.NeedsRepair {
-						projectWarning = "Shared project state needs repair; run 'codex-switch project repair' after closing Codex."
-					}
-				default:
-					ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
-					repaired, repairErr := runtime.projectService(options.Version).Repair(ctx, false, false)
-					cancel()
-					if repairErr != nil {
-						return fmt.Errorf("account switched to %s but project assignment migration failed: %w", result.Alias, repairErr)
-					}
-					projectRepair = &repaired
-				}
-			}
-			if launch {
-				if err := launcher.Codex(); err != nil {
-					return fmt.Errorf("account switched but Codex could not be launched: %w", err)
-				}
-			}
+			projectRepair, projectWarning := result.ProjectMigration, result.Warning
 			message := fmt.Sprintf("Active account: %s. Restart Codex to apply it.", result.Alias)
 			if !result.Changed {
 				message = fmt.Sprintf("Account %s is already active. No restart is required.", result.Alias)
@@ -681,12 +649,7 @@ func newUseCommand(options *Options) *cobra.Command {
 			if projectWarning != "" {
 				message += "\nWarning: " + projectWarning
 			}
-			view := struct {
-				switcher.Result
-				ProjectMigration *projectstate.Result `json:"projectMigration,omitempty"`
-				Warning          string               `json:"warning,omitempty"`
-			}{Result: result, ProjectMigration: projectRepair, Warning: projectWarning}
-			return options.render(view, message)
+			return options.render(result, message)
 		},
 	}
 	command.Flags().BoolVar(&allowRunning, "allow-running", false, "switch even when a Codex process is detected")
