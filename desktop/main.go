@@ -106,7 +106,7 @@ func main() {
 		Mac: application.MacOptions{ApplicationShouldTerminateAfterLastWindowClosed: false},
 	})
 	w := app.Window.NewWithOptions(application.WebviewWindowOptions{
-		Name: "main", Title: "Codex Switch", URL: "/", Width: 960, Height: 790, MinWidth: 590, MinHeight: 530,
+		Name: "main", Title: "Codex Switch", URL: "/", Width: 820, Height: 430, MinWidth: 660, MinHeight: 355,
 	})
 	window.Store(w)
 	tray := app.SystemTray.New()
