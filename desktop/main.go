@@ -106,7 +106,9 @@ func main() {
 		Mac: application.MacOptions{ApplicationShouldTerminateAfterLastWindowClosed: false},
 	})
 	w := app.Window.NewWithOptions(application.WebviewWindowOptions{
-		Name: "main", Title: "Codex Switch", URL: "/", Width: 820, Height: 430, MinWidth: 660, MinHeight: 355,
+		Name: "main", Title: "Codex Switch", URL: "/", Width: 444, Height: 316,
+		Frameless: true, AlwaysOnTop: true, DisableResize: true,
+		BackgroundType: application.BackgroundTypeTransparent,
 	})
 	window.Store(w)
 	tray := app.SystemTray.New()
@@ -116,7 +118,7 @@ func main() {
 		tray.SetIcon(icon)
 	}
 	tray.SetTooltip("Codex Switch")
-	tray.OnClick(func() { tray.OpenMenu() })
+	tray.AttachWindow(w).WindowOffset(7)
 	var lastMenu string
 	var trayMu sync.Mutex
 	service.updateTray = func(view core.Dashboard) {
@@ -131,6 +133,7 @@ func main() {
 		}
 		lastMenu = key
 		menu := app.NewMenu()
+		tooltip := "Codex Switch"
 		menu.Add("Open Codex Switch").OnClick(func(*application.Context) { show() })
 		if len(view.Accounts) > 0 {
 			menu.AddSeparator()
@@ -138,6 +141,7 @@ func main() {
 		for _, account := range view.Accounts {
 			label := core.DesktopTraySummary(account)
 			if account.Active {
+				tooltip += " · " + label
 				label = "✓  " + label
 			}
 			menu.Add(label).OnClick(func(*application.Context) {
@@ -145,6 +149,7 @@ func main() {
 				w.EmitEvent("account-selected", account.ID)
 			})
 		}
+		tray.SetTooltip(tooltip)
 		menu.AddSeparator()
 		menu.Add("Quit Codex Switch").OnClick(func(*application.Context) { app.Quit() })
 		tray.SetMenu(menu)

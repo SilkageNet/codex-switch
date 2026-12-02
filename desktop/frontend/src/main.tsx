@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { AlertCircle, ArrowLeftRight, Plus, RefreshCw, Settings2, X } from 'lucide-react'
-import { Events } from '@wailsio/runtime'
+import { Events, Window as NativeWindow } from '@wailsio/runtime'
 import { DesktopService } from '../bindings/github.com/SilkageNet/codex-switch/desktop'
 import { t } from './format'
 import { type Board } from './usage'
-import { AccountTable } from './AccountTable'
+import { UsageHUD } from './UsageHUD'
 import './style.css'
 
 type Sheet = {
@@ -37,6 +37,10 @@ const nativeBackend: Backend = {
 const isPreview = import.meta.env.DEV && new URLSearchParams(location.search).has('preview')
 const backend: Backend = isPreview ? (await import('./preview')).preview : nativeBackend
 const errorText = (error: unknown) => (error instanceof Error ? error.message : String(error))
+
+function hideHUD() {
+  if (!isPreview) void NativeWindow.Hide()
+}
 
 function Modal({
   title,
@@ -82,7 +86,7 @@ function App() {
   const [board, setBoard] = useState<Board>()
   const [now, setNow] = useState(Date.now)
   const [sheet, setSheet] = useState<Sheet | null>(null)
-  const [expanded, setExpanded] = useState<string | null>(null)
+  const [selection, setSelection] = useState<string | null>(null)
   const [busy, setBusy] = useState('')
   const [message, setMessage] = useState<string | null>(null)
   const [dialogError, setDialogError] = useState('')
@@ -115,10 +119,7 @@ function App() {
     if (isPreview) return
     return Events.On('account-selected', (event) => {
       const account = boardRef.current?.accounts.find((item) => item.id === event.data)
-      if (account && !op.current) {
-        if (account.active) setExpanded(account.id)
-        else open({ kind: 'switch', id: account.id })
-      }
+      if (account && !op.current) setSelection(account.id)
     })
   }, [])
   useEffect(() => {
@@ -130,10 +131,15 @@ function App() {
     const focus = () => {
       if (!op.current) void load()
     }
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && !document.querySelector('dialog[open]')) hideHUD()
+    }
     window.addEventListener('focus', focus)
+    window.addEventListener('keydown', handleEscape)
     return () => {
       window.clearInterval(timer)
       window.removeEventListener('focus', focus)
+      window.removeEventListener('keydown', handleEscape)
     }
   }, [])
 
@@ -222,7 +228,7 @@ function App() {
   return (
     <>
       <div className="toolbar">
-        <h1>{t('Usage', '用量')}</h1>
+        <h1>Codex</h1>
         <div className="toolbar-actions">
           <button
             className="icon-button"
@@ -241,6 +247,14 @@ function App() {
             onClick={() => open({ kind: 'add' })}
           >
             <Plus size={20} />
+          </button>
+          <button
+            className="icon-button"
+            title={t('Hide window', '隐藏浮窗')}
+            aria-label={t('Hide window', '隐藏浮窗')}
+            onClick={hideHUD}
+          >
+            <X size={16} />
           </button>
         </div>
       </div>
@@ -301,14 +315,14 @@ function App() {
               </div>
             )}
             {board.accounts.length ? (
-              <AccountTable
+              <UsageHUD
                 accounts={board.accounts}
                 now={now}
-                expanded={expanded}
+                selection={selection}
                 busy={busy}
                 canSwitch={!ambiguous}
                 canReconnect={!!board.codexBinary && !busy}
-                toggle={(id) => setExpanded((current) => (current === id ? null : id))}
+                select={setSelection}
                 refresh={(id) => void refresh(id)}
                 switchTo={(id) => open({ kind: 'switch', id })}
                 reconnect={(id) => open({ kind: 'reconnect', id })}

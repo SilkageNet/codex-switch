@@ -1,9 +1,9 @@
 # Codex Switch desktop
 
-Open the app to see the current account's remaining quota and token usage. Each
-saved account has its own refresh button and a usage detail view. Switch opens
-a confirmation and may ask you to quit Codex. The menu bar or tray keeps the
-same shortcuts available when the window is closed.
+Click the menu bar or tray icon to see the current account's remaining quota
+and token usage. Select a saved account to inspect it. Refresh updates the
+selected account; Switch opens a confirmation and may ask you to quit Codex.
+Right-click the icon for the native menu, including cached quota and Quit.
 
 The app reads the CLI's vault and usage cache. Existing users can open the app
 directly. To get started with a new vault, add an account through the official

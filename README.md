@@ -37,9 +37,9 @@ malicious process already running as the same user.
 
 Codex Switch shows the active quota, credits, reset windows, and token history
 alongside other saved accounts. Refresh one account or all accounts without
-selecting a different login. The menu bar or tray shows cached quota and opens
-the switch confirmation. The app and CLI use the same encrypted vault and
-local project recovery workflow.
+selecting a different login. The menu bar or tray opens a compact usage panel.
+Choose an account to inspect its usage, then use its Switch action to change the
+Codex login. The app and CLI share an encrypted vault and project recovery.
 
 Desktop archives target macOS 13+ (Apple Silicon and Intel) and Windows x64
 with WebView2. See [desktop builds and setup](desktop/README.md). Linux and WSL
