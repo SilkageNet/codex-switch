@@ -48,3 +48,20 @@ func TestCompareGeneration(t *testing.T) {
 func testAuth(account, refresh, lastRefresh, idToken string) []byte {
 	return []byte(fmt.Sprintf(`{"auth_mode":"chatgpt","OPENAI_API_KEY":null,"tokens":{"id_token":%q,"access_token":%q,"refresh_token":%q,"account_id":%q},"last_refresh":%q}`, idToken, "access-"+refresh, refresh, account, lastRefresh))
 }
+
+func TestProfilePictureIsOptionalHTTPSMetadata(t *testing.T) {
+	for _, tc := range []struct{ input, want string }{
+		{"https://profile.example.com/photo.png", "https://profile.example.com/photo.png"},
+		{"https://user:password@example.com/photo.png", ""},
+		{"file:///private/photo.png", ""},
+		{"http://profile.example.com/photo.png", ""},
+		{"", ""},
+	} {
+		payload, _ := json.Marshal(map[string]string{"picture": tc.input})
+		token := "header." + base64.RawURLEncoding.EncodeToString(payload) + ".signature"
+		document, err := Parse(testAuth("account", "test-refresh", "", token))
+		if err != nil || document.PictureURL != tc.want {
+			t.Errorf("picture %q, want %q, error %v", document.PictureURL, tc.want, err)
+		}
+	}
+}

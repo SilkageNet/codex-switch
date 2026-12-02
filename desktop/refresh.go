@@ -28,7 +28,7 @@ func (service *DesktopService) refreshInBackground(ctx context.Context, notify f
 }
 
 func (service *DesktopService) refreshDueAccounts(ctx context.Context, notify func()) {
-	view, err := service.options.DesktopDashboard()
+	view, err := service.Dashboard()
 	if err != nil || view.CodexBinary == "" || view.CacheError != "" {
 		return
 	}

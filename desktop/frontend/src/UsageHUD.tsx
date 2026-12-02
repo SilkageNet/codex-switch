@@ -10,10 +10,11 @@ import {
   trend,
   windows,
   type Account,
+  type Bucket,
   type Window,
 } from './usage'
 
-function quotaWindowLabel(window: Window) {
+export function quotaWindowLabel(window: Window) {
   if (window.windowDurationMins === 300) return t('5 hours', '5 小时')
   if (window.windowDurationMins === 10080) return t('7 days', '7 天')
   return duration(window.windowDurationMins)
@@ -51,11 +52,11 @@ function QuotaReadout({ name, window, now }: { name: string; window: Window; now
   )
 }
 
-function TokenActivity({ account, now }: { account: Account; now: number }) {
+export function TokenActivity({ tokens, daily, end }: {
+  tokens?: number | null; daily?: Bucket[] | null; end: Date
+}) {
   const [point, setPoint] = useState<number | null>(null)
-  const usage = account.usage
-  const tokens = usage?.tokenUsage?.summary.lifetimeTokens
-  const series = trend(usage?.tokenUsage?.dailyUsageBuckets, parseDate(usage?.fetchedAt) ?? new Date(now))
+  const series = trend(daily, end)
   const max = Math.max(1, ...series.map((bucket) => bucket.tokens ?? 0))
   const hovered = point == null ? null : series[point]
   const latest = series.reduce((last, bucket, index) => (bucket.tokens == null ? last : index), -1)
@@ -189,7 +190,12 @@ export function UsageHUD({ account, now }: { account: Account; now: number }) {
         </details>
       )}
       <AccountCredits account={account} now={now} />
-      <TokenActivity key={account.id} account={account} now={now} />
+      <TokenActivity
+        key={account.id}
+        tokens={usage?.tokenUsage?.summary.lifetimeTokens}
+        daily={usage?.tokenUsage?.dailyUsageBuckets}
+        end={parseDate(usage?.fetchedAt) ?? new Date(now)}
+      />
     </section>
   )
 }

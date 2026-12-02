@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/url"
 	"strings"
 	"time"
 )
@@ -32,6 +33,7 @@ type Document struct {
 	LastRefresh string          `json:"lastRefresh,omitempty"`
 	Email       string          `json:"email,omitempty"`
 	WorkspaceID string          `json:"workspaceId,omitempty"`
+	PictureURL  string          `json:"-"`
 }
 
 type PublicInfo struct {
@@ -64,7 +66,7 @@ func Parse(data []byte) (Document, error) {
 		return Document{}, errors.New("ChatGPT auth is missing tokens.refresh_token")
 	}
 
-	email, workspace := tokenMetadata(wire.Tokens.IDToken)
+	email, workspace, picture := tokenMetadata(wire.Tokens.IDToken)
 	return Document{
 		Raw:         append(json.RawMessage(nil), trimmed...),
 		AuthMode:    wire.AuthMode,
@@ -72,6 +74,7 @@ func Parse(data []byte) (Document, error) {
 		LastRefresh: wire.Refresh,
 		Email:       email,
 		WorkspaceID: workspace,
+		PictureURL:  picture,
 	}, nil
 }
 
@@ -126,22 +129,27 @@ func CompareGeneration(saved, live Document) (GenerationDecision, error) {
 	return GenerationUseSaved, nil
 }
 
-func tokenMetadata(token string) (string, string) {
+func tokenMetadata(token string) (string, string, string) {
 	parts := strings.Split(token, ".")
 	if len(parts) < 2 {
-		return "", ""
+		return "", "", ""
 	}
 	payload, err := base64.RawURLEncoding.DecodeString(parts[1])
 	if err != nil {
-		return "", ""
+		return "", "", ""
 	}
 	var claims map[string]any
 	if json.Unmarshal(payload, &claims) != nil {
-		return "", ""
+		return "", "", ""
 	}
 	email := findString(claims, "email")
 	workspace := findString(claims, "workspace_id", "workspaceId", "chatgpt_workspace_id")
-	return email, workspace
+	picture, _ := claims["picture"].(string)
+	link, err := url.Parse(picture)
+	if err != nil || link.Scheme != "https" || link.Hostname() == "" || link.User != nil {
+		picture = ""
+	}
+	return email, workspace, picture
 }
 
 func findString(value any, keys ...string) string {

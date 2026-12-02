@@ -9,19 +9,9 @@ import type {} from "../github.com/wailsapp/wails/v3/internal/eventdata.js";
 import "../github.com/wailsapp/wails/v3/internal/eventcreate.js";
 
 /**
- * Name of the custom event "account-selected".
+ * Name of the custom event "tray-opened".
  */
-export const AccountSelected = "account-selected";
-
-/**
- * Name of the custom event "management-requested".
- */
-export const ManagementRequested = "management-requested";
-
-/**
- * Name of the custom event "refresh-all-requested".
- */
-export const RefreshAllRequested = "refresh-all-requested";
+export const TrayOpened = "tray-opened";
 
 /**
  * Name of the custom event "usage-updated".

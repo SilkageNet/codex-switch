@@ -7,7 +7,7 @@ export type Rate = {
   credits?: { hasCredits: boolean; unlimited: boolean; balance?: string | null } | null
   individualLimit?: { limit: string; used: string; remainingPercent: number; resetsAt: number } | null
 }
-type Bucket = { startDate: string; tokens: number }
+export type Bucket = { startDate: string; tokens: number }
 export type Usage = {
   status: string
   fetchedAt?: string
@@ -35,7 +35,7 @@ export type Usage = {
     dailyUsageBuckets?: Bucket[] | null
   } | null
 }
-export type Account = { id: string; alias: string; email?: string; active: boolean; usage?: Usage | null }
+export type Account = { id: string; alias: string; email?: string; avatarUrl?: string; active: boolean; usage?: Usage | null }
 export type Board = {
   accounts: Account[]
   liveEmail?: string
@@ -60,6 +60,30 @@ export function windows(rate?: Rate | null) {
 
 export function remaining(window: Window) {
   return Math.max(0, Math.min(100, 100 - window.usedPercent))
+}
+
+export function tightestQuota(usage?: Usage | null) {
+  if (!usage || usage.status === 'unavailable') return undefined
+  const rate = primaryRate(usage)
+  return [rate?.primary, rate?.secondary]
+    .filter((window) => window != null)
+    .reduce<Window | undefined>((tightest, window) =>
+      !tightest || window.usedPercent > tightest.usedPercent ? window : tightest, undefined)
+}
+
+export function combineActivity(accounts: Account[]) {
+  const byDay = new Map<string, number>()
+  let lifetime: number | undefined
+  for (const { usage } of accounts) {
+    const activity = usage?.tokenUsage
+    const total = activity?.summary.lifetimeTokens
+    if (total != null) lifetime = (lifetime ?? 0) + total
+    for (const bucket of activity?.dailyUsageBuckets ?? []) {
+      const day = bucket.startDate.slice(0, 10)
+      byDay.set(day, (byDay.get(day) ?? 0) + bucket.tokens)
+    }
+  }
+  return { lifetime, daily: Array.from(byDay, ([startDate, tokens]) => ({ startDate, tokens })) }
 }
 
 export const lowQuotaThreshold = 30

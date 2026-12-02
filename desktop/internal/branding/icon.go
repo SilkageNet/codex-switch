@@ -18,13 +18,13 @@ func QuotaPNG(remaining int) []byte {
 		x, y = x-.5, y-.5
 		radius := math.Hypot(x, y)
 		amber := color.NRGBA{R: 229, G: 166, B: 63, A: 255}
-		if remaining == 0 && radius < .13 {
-			return amber
+		if mark(.5+x*1.55, .5+y*1.55) {
+			return color.NRGBA{R: 222, G: 234, B: 252, A: 255}
 		}
 		if radius > .45 || radius < .26 {
 			return color.NRGBA{}
 		}
-		filled := color.NRGBA{R: 82, G: 143, B: 231, A: 255}
+		filled := color.NRGBA{R: 115, G: 157, B: 215, A: 255}
 		track := color.NRGBA{R: 111, G: 123, B: 141, A: 255}
 		if remaining <= 30 {
 			filled = amber
@@ -65,23 +65,30 @@ func rasterPNG(size int, read func(float64, float64) color.NRGBA) []byte {
 
 func sample(x, y float64, template bool) color.NRGBA {
 	if template {
-		x, y = .5+(x-.5)*.65, .5+(y-.5)*.65
+		x, y = .5+(x-.5)*.83, .5+(y-.5)*.83
 	}
-	x0, y0 := x, y
+	if mark(x, y) {
+		return color.NRGBA{R: 242, G: 247, B: 255, A: 255}
+	}
+	if template || math.Hypot(max(0, math.Abs(x-.5)-.25), max(0, math.Abs(y-.5)-.25)) > .20 {
+		return color.NRGBA{}
+	}
+	return color.NRGBA{R: 32, G: 43, B: 61, A: 255}
+}
+
+// Two curved tracks with a consistent gap remain legible at menu-bar sizes.
+func mark(x, y float64) bool {
 	if y > .5 {
 		x, y = 1-x, 1-y
 	}
-	if stroke(x, y, .27, .39, .72, .39) || stroke(x, y, .72, .39, .61, .28) || stroke(x, y, .72, .39, .61, .50) {
-		return color.NRGBA{R: 254, G: 255, B: 252, A: 255}
-	}
-	if template || math.Hypot(max(0, math.Abs(x0-.5)-.25), max(0, math.Abs(y0-.5)-.25)) > .20 {
-		return color.NRGBA{}
-	}
-	return color.NRGBA{R: 44, G: 54, B: 50, A: 255}
+	return stroke(x, y, .31, .45, .345, .39) ||
+		stroke(x, y, .345, .39, .397, .35) ||
+		stroke(x, y, .397, .35, .46, .34) ||
+		stroke(x, y, .46, .34, .775, .34)
 }
 
 func stroke(x, y, ax, ay, bx, by float64) bool {
 	dx, dy := bx-ax, by-ay
 	fraction := min(1, max(0, ((x-ax)*dx+(y-ay)*dy)/(dx*dx+dy*dy)))
-	return math.Hypot(x-ax-fraction*dx, y-ay-fraction*dy) < .031
+	return math.Hypot(x-ax-fraction*dx, y-ay-fraction*dy) < .048
 }

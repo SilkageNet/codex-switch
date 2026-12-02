@@ -1,29 +1,20 @@
 # Codex Switch desktop
 
-The account rail starts at the left edge of the primary screen. Use its grip
-or the detail header to move it. Each ring shows the tightest remaining quota.
-Hover to open the account details and click to pin them. Reconnect and Switch
-are in the detail header and open their controls inline. Press Escape to close
-the inline controls, then press it again to collapse the details. Switching
-may ask you to quit Codex.
+Click the menu-bar or tray icon to open Codex Switch directly to the current
+login. A successful switch opens the newly signed-in account. Click outside
+the panel or press Escape to hide it. Switch and reconnect are in an
+account's header, and a switch may ask you to quit Codex.
 
-While the app runs, saved accounts are refreshed in the background about every
-15 minutes, including when its window is hidden. You can still refresh a single
-account from its details or refresh all accounts from the native menu.
+The left rail shows the Overview logo, scrollable account avatars, Add account,
+and Settings. A check identifies the current login. Codex Switch uses the
+profile picture when the saved sign-in includes one and falls back to initials.
+Overview compares remaining quota across accounts and combines their cached
+token activity. Refresh all accounts from Overview or refresh one from its
+details. Saved accounts also refresh in the background about every 15 minutes.
 
-Click the menu bar or tray icon to bring the window forward. Click it again
-while the window has focus to hide it, or use Hide window from the right-click
-menu. That menu also opens Add account, Settings and the Accounts submenu.
-The plus button in the rail opens the same add form, with browser sign-in and
-import options. Settings let you choose the language and appearance and opt in
-to keeping the window on top. Preferences are saved on this device.
-
-Choose Tray only under Display mode to hide the floating window. The menu bar
-or tray icon opens a single panel with accounts, usage, refresh, adding and
-settings. Clicking away hides the panel, and Quit is in Settings. The macOS
-menu bar shows the active account's tightest remaining quota next to the icon.
-On Windows, the tray icon shows a quota ring and the tooltip shows the exact
-value. A tooltip also marks an older reading when refresh is overdue.
+The macOS menu bar shows the current login's tightest remaining quota as a bar
+and percentage. On Windows, a ring wraps the tray logo and its tooltip shows
+the exact value. Settings includes theme, language, and Quit.
 
 The app reads the CLI's vault and usage cache. Existing users can open the app
 directly. To get started with a new vault, add an account through the official

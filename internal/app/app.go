@@ -58,6 +58,7 @@ type accountView struct {
 	AccountID       string     `json:"accountId"`
 	WorkspaceID     string     `json:"workspaceId,omitempty"`
 	Email           string     `json:"email,omitempty"`
+	AvatarURL       string     `json:"avatarUrl,omitempty"`
 	Source          string     `json:"source"`
 	Active          bool       `json:"active"`
 	AuthenticatedAt time.Time  `json:"authenticatedAt"`

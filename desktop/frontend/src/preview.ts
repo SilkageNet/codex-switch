@@ -97,3 +97,9 @@ export const preview = {
     board.canSwitch = true
   },
 }
+
+if (new URLSearchParams(location.search).has('many')) {
+  for (const [index, alias] of ['Build', 'Ops', 'Design', 'Release', 'Research', 'Long account alias for testing'].entries()) {
+    board.accounts.push({ id: `extra-${index}`, alias, active: false, usage: usage(8 + index * 9, 6 + index * 12, 2e9) })
+  }
+}

@@ -5,7 +5,3 @@ import * as DesktopService from "./desktopservice.js";
 export {
     DesktopService
 };
-
-export type {
-    HUDPlacement
-} from "./models.js";

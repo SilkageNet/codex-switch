@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/SilkageNet/codex-switch/internal/authschema"
 	"github.com/SilkageNet/codex-switch/internal/codexhome"
 	"github.com/SilkageNet/codex-switch/internal/codexlogin"
 	"github.com/SilkageNet/codex-switch/internal/codexusage"
@@ -157,6 +158,9 @@ func (options Options) DesktopDashboard() (Dashboard, error) {
 	}
 	for _, profile := range data.Profiles {
 		account := toView(profile, profile.ID == observation.ProfileID)
+		if identity, err := authschema.Parse(profile.Auth); err == nil {
+			account.AvatarURL = identity.PictureURL
+		}
 		account.Usage = usageFromCache(cache, profile.ID, "", time.Now())
 		view.Accounts = append(view.Accounts, account)
 	}

@@ -9,12 +9,8 @@ import { Call as $Call, CancellablePromise as $CancellablePromise } from "@wails
 // @ts-ignore: Unused imports
 import * as app$0 from "../internal/app/models.js";
 
-// eslint-disable-next-line @typescript-eslint/ban-ts-comment
-// @ts-ignore: Unused imports
-import * as $models from "./models.js";
-
-export function ApplyPreferences(language: string, alwaysOnTop: boolean, sequence: number): $CancellablePromise<void> {
-    return $Call.ByID(4068580615, language, alwaysOnTop, sequence);
+export function ApplyPreferences(language: string, sequence: number): $CancellablePromise<void> {
+    return $Call.ByID(4068580615, language, sequence);
 }
 
 export function Dashboard(): $CancellablePromise<app$0.Dashboard> {
@@ -37,10 +33,6 @@ export function Login(alias: string, id: string): $CancellablePromise<void> {
     return $Call.ByID(2502820530, alias, id);
 }
 
-export function MoveHUD(drag: number, sequence: number, dx: number, dy: number, finished: boolean): $CancellablePromise<void> {
-    return $Call.ByID(2643716469, drag, sequence, dx, dy, finished);
-}
-
 export function QuitApp(): $CancellablePromise<void> {
     return $Call.ByID(2975844829);
 }
@@ -49,18 +41,6 @@ export function Refresh(id: string): $CancellablePromise<app$0.Dashboard> {
     return $Call.ByID(1467098548, id);
 }
 
-export function SetHUDFrame(mode: string, accountCount: number, sequence: number): $CancellablePromise<$models.HUDPlacement> {
-    return $Call.ByID(147027461, mode, accountCount, sequence);
-}
-
-export function SetTrayMode(enabled: boolean): $CancellablePromise<void> {
-    return $Call.ByID(3842935720, enabled);
-}
-
 export function Switch(id: string, requestQuit: boolean): $CancellablePromise<app$0.DesktopSwitch> {
     return $Call.ByID(3088536049, id, requestQuit);
-}
-
-export function TrayMode(): $CancellablePromise<boolean> {
-    return $Call.ByID(2883434746);
 }

@@ -8,9 +8,7 @@ import type { Events } from "@wailsio/runtime";
 declare module "@wailsio/runtime" {
     namespace Events {
         interface CustomEvents {
-            "account-selected": string;
-            "management-requested": string;
-            "refresh-all-requested": void;
+            "tray-opened": void;
             "usage-updated": void;
         }
     }

@@ -37,7 +37,7 @@ malicious process already running as the same user.
 
 Codex Switch shows the active quota, credits, reset windows, and token history
 alongside other saved accounts. Refresh one account or all accounts without
-changing the current login. The menu bar or tray toggles a compact screen-edge
+changing the current login. The menu bar or tray opens a compact
 account rail. Hover over an account to preview cached limits, or click to pin its
 usage details. Use the Switch action to change the Codex login. The app and CLI
 share an encrypted vault and project recovery.
