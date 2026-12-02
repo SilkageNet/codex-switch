@@ -48,7 +48,7 @@ func sample(x, y float64, template bool) color.NRGBA {
 	if template || math.Hypot(max(0, math.Abs(x0-.5)-.25), max(0, math.Abs(y0-.5)-.25)) > .20 {
 		return color.NRGBA{}
 	}
-	return color.NRGBA{R: uint8(86 + 32*y0), G: uint8(57 + 12*y0), B: uint8(225 + 24*y0), A: 255}
+	return color.NRGBA{R: 44, G: 54, B: 50, A: 255}
 }
 
 func stroke(x, y, ax, ay, bx, by float64) bool {
