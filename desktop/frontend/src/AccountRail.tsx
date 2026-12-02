@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import { Check, Plus, Settings } from 'lucide-react'
 import { t } from './format'
 import type { Account } from './usage'
@@ -24,13 +24,14 @@ export function Avatar({ account, check = false }: { account: Account; check?: b
 }
 
 export function AccountRail({
-  accounts, disabled, selected, scrollTo, hover, unhover, resetHover, select, overview, showOverview, add, addOpen,
+  accounts, disabled, selected, scrollTo, openings, hover, unhover, resetHover, select, overview, showOverview, add, addOpen,
   settings, settingsOpen,
 }: {
   accounts: Account[]
   disabled: boolean
   selected?: string
   scrollTo?: string
+  openings: number
   hover: (id: string) => void
   unhover: () => void
   resetHover: () => void
@@ -43,10 +44,17 @@ export function AccountRail({
   settingsOpen: boolean
 }) {
   const list = useRef<HTMLElement>(null)
-  useEffect(() => {
-    const item = Array.from(list.current?.children ?? []).find((element) => element.getAttribute('data-account') === scrollTo)
-    item?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
-  }, [scrollTo, accounts.length])
+  useLayoutEffect(() => {
+    const viewport = list.current
+    const item = Array.from(viewport?.children ?? []).find(
+      (element): element is HTMLButtonElement => element instanceof HTMLButtonElement && element.dataset.account === scrollTo,
+    )
+    if (!viewport || !item) return
+    const top = item.offsetTop
+    const bottom = top + item.offsetHeight
+    if (top < viewport.scrollTop) viewport.scrollTop = top
+    if (bottom > viewport.scrollTop + viewport.clientHeight) viewport.scrollTop = bottom - viewport.clientHeight
+  }, [scrollTo, accounts.length, openings])
   return (
     <aside className="account-rail" aria-label={t('Navigation', '导航')}>
       <button

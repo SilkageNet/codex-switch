@@ -112,6 +112,7 @@ function App() {
   const [now, setNow] = useState(Date.now)
   const [sheet, setSheet] = useState<Sheet | null>(null)
   const [page, setPage] = useState<Page>({ kind: 'current' })
+  const [openings, setOpenings] = useState(0)
   const [hovered, setHovered] = useState<string>()
   const hoverTimer = useRef<number | undefined>(undefined)
   const [preferences, setPreferences] = useState(initialPreferences)
@@ -222,7 +223,10 @@ function App() {
   }
 
   const resetOnOpen = useEffectEvent(() => {
-    if (!sheetLocked) navigate({ kind: 'current' })
+    if (!sheetLocked) {
+      navigate({ kind: 'current' })
+      setOpenings((count) => count + 1)
+    }
     if (!op.current) void load(true)
   })
 
@@ -358,6 +362,7 @@ function App() {
         disabled={sheetLocked}
         selected={viewed?.id}
         scrollTo={selected?.id}
+        openings={openings}
         hover={previewAccount}
         unhover={cancelHover}
         resetHover={clearHover}

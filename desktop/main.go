@@ -134,7 +134,7 @@ func main() {
 		Mac: application.MacOptions{ActivationPolicy: application.ActivationPolicyAccessory},
 	})
 	w := app.Window.NewWithOptions(application.WebviewWindowOptions{
-		Name: "main", Title: "Codex Switch", URL: "/", Width: 354, Height: 318,
+		Name: "main", Title: "Codex Switch", URL: "/", Width: 354, Height: 260,
 		Frameless: true, DisableResize: true, Hidden: true,
 		AlwaysOnTop: true, BackgroundType: application.BackgroundTypeTransparent,
 		Mac: application.MacWindow{

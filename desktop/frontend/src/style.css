@@ -29,7 +29,7 @@
   --rule: #344053;
   --selection: #2d3a4e;
   --cached: #8290a4;
-  --chart-bar: #7e8ba0;
+  --chart-bar: #627fa6;
   --chart-tip: #263140;
   --mono: 'SFMono-Regular', 'Cascadia Code', Consolas, Menlo, monospace;
   background: transparent;
@@ -58,7 +58,7 @@
   --rule: #d9e1ec;
   --selection: #dce6f6;
   --cached: #677991;
-  --chart-bar: #7d8da4;
+  --chart-bar: #7b9bc7;
   --chart-tip: #edf2f8;
 }
 
@@ -79,7 +79,7 @@ body {
 }
 .hud-shell {
   display: grid;
-  grid-template-columns: 48px minmax(0, 1fr);
+  grid-template-columns: 52px minmax(0, 1fr);
   width: var(--hud-width);
   height: var(--hud-height);
   overflow: hidden;
@@ -88,32 +88,39 @@ body {
   background: var(--surface);
 }
 .account-rail {
+  --avatar-row: 34px;
+  --avatar-gap: 4px;
+  --avatar-inset: 2px;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 4px;
+  gap: 6px;
   min-height: 0;
-  padding: 6px 0 5px;
+  padding: 9px 0 8px;
   border-inline-end: 1px solid var(--rule);
   background: var(--rail);
 }
 .rail-list {
+  position: relative;
   width: 100%;
   min-height: 0;
+  max-height: calc(3 * var(--avatar-row) + 2 * (var(--avatar-gap) + var(--avatar-inset)));
   overflow-y: auto;
   overflow-x: hidden;
   scrollbar-gutter: stable both-edges;
   scrollbar-width: thin;
   scrollbar-color: var(--track) transparent;
-  overscroll-behavior: contain;
-  padding: 2px 0;
+  overscroll-behavior-y: contain;
+  padding-block: var(--avatar-inset);
 }
 .rail-list:empty { display: none; }
 .rail-list .rail-button {
-  width: 34px;
+  height: var(--avatar-row);
   margin-inline: auto;
 }
-.rail-list .rail-button + .rail-button { margin-top: 3px; }
+.rail-list .rail-button + .rail-button {
+  margin-top: var(--avatar-gap);
+}
 .rail-button {
   display: grid;
   place-items: center;
@@ -181,8 +188,8 @@ body {
 }
 .rail-actions {
   display: grid;
-  gap: 1px;
-  margin-block-start: auto;
+  flex: none;
+  gap: 4px;
 }
 .rail-add {
   display: grid;
@@ -230,7 +237,6 @@ button:disabled {
 }
 
 .preferences-panel {
-  overflow: auto;
   min-height: 0;
   overflow: auto;
   padding: 0 15px 9px;
@@ -275,19 +281,17 @@ p {
 
 .detail-heading {
   display: flex;
-  flex: 0 0 43px;
+  flex: 0 0 44px;
   align-items: center;
-  gap: 5px;
-  margin-bottom: 8px;
-  padding: 0 7px 0 12px;
-  border-bottom: 1px solid var(--rule);
+  gap: 6px;
+  padding: 1px 9px 0 15px;
   user-select: none;
 }
 .detail-heading h1 {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 14px;
+  font-size: 15px;
   letter-spacing: -0.025em;
   font-weight: 720;
 }
@@ -329,7 +333,7 @@ main {
   overscroll-behavior: contain;
 }
 .hud-body {
-  padding: 0 12px 9px;
+  padding: 0 15px 9px;
 }
 .section-heading {
   display: flex;
@@ -370,6 +374,13 @@ main {
   --meter-color: var(--bar);
   padding: 5px 0 8px;
   min-width: 0;
+}
+.quota-readout:only-child .quota-value {
+  margin-block: 6px 7px;
+  font-size: 36px;
+}
+.quota-readout:only-child .quota-value > span {
+  font-size: 24px;
 }
 .quota-readout.low,
 .quota-meter[data-low=true] {
@@ -474,7 +485,7 @@ main {
   align-items: center;
   flex-wrap: wrap;
   gap: 6px 9px;
-  padding: 8px 0 5px;
+  padding: 5px 0 4px;
 }
 .account-credits > span {
   display: inline-flex;
@@ -493,24 +504,24 @@ main {
   font-weight: 620;
 }
 .overview {
-  padding: 0 12px 10px;
+  padding: 0 15px 9px;
 }
 .overview-list {
+  --overview-row: 34px;
   display: grid;
-  max-height: 148px;
+  max-height: calc(3 * var(--overview-row));
   overflow: auto;
   scrollbar-width: thin;
   scrollbar-color: var(--track) transparent;
   overscroll-behavior: contain;
-  padding-bottom: 3px;
 }
 .overview-row {
   display: grid;
   grid-template-columns: 24px minmax(44px, .75fr) minmax(42px, 1fr) 34px;
   align-items: center;
   gap: 8px;
-  min-height: 36px;
-  padding: 1px 5px;
+  min-height: var(--overview-row);
+  padding: 0 4px;
   border: 0;
   border-radius: 6px;
   background: transparent;
@@ -538,8 +549,8 @@ main {
   text-align: end;
 }
 .token-activity {
-  margin-top: 4px;
-  padding: 4px 0 7px;
+  margin-top: 8px;
+  padding: 5px 0 6px;
   border-top: 1px solid var(--rule);
 }
 .section-context,
@@ -562,7 +573,7 @@ main {
   display: grid;
   grid-template-columns: repeat(14, minmax(0, 1fr));
   gap: 4px;
-  height: 42px;
+  height: 46px;
   padding-inline: 2px;
   border-bottom: 1px solid var(--rule);
 }
