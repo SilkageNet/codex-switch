@@ -31,11 +31,13 @@ export interface accountView {
     "accountId": string;
     "workspaceId"?: string;
     "email"?: string;
+    "avatarUrl"?: string;
     "source": string;
     "active": boolean;
     "authenticatedAt": string;
     "lastUsedAt"?: string;
     "usage"?: usageView | null;
+    "wakeNotNeeded"?: boolean;
 }
 
 export interface usageView {

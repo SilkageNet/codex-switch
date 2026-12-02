@@ -9,12 +9,24 @@ import { Call as $Call, CancellablePromise as $CancellablePromise } from "@wails
 // @ts-ignore: Unused imports
 import * as app$0 from "../internal/app/models.js";
 
+export function ApplyPreferences(language: string, sequence: number): $CancellablePromise<void> {
+    return $Call.ByID(4068580615, language, sequence);
+}
+
+export function AutoWakeEnabled(): $CancellablePromise<boolean> {
+    return $Call.ByID(3490172755);
+}
+
 export function Dashboard(): $CancellablePromise<app$0.Dashboard> {
     return $Call.ByID(3412694875);
 }
 
 export function EnableSwitching(): $CancellablePromise<void> {
     return $Call.ByID(750816634);
+}
+
+export function HideHUD(): $CancellablePromise<void> {
+    return $Call.ByID(3231096878);
 }
 
 export function Import(alias: string): $CancellablePromise<void> {
@@ -25,10 +37,34 @@ export function Login(alias: string, id: string): $CancellablePromise<void> {
     return $Call.ByID(2502820530, alias, id);
 }
 
+export function QuitApp(): $CancellablePromise<void> {
+    return $Call.ByID(2975844829);
+}
+
 export function Refresh(id: string): $CancellablePromise<app$0.Dashboard> {
     return $Call.ByID(1467098548, id);
 }
 
+export function RefreshMinutes(): $CancellablePromise<number> {
+    return $Call.ByID(82829749);
+}
+
+export function SetAutoWake(enabled: boolean): $CancellablePromise<void> {
+    return $Call.ByID(941542840, enabled);
+}
+
+export function SetRefreshMinutes(minutes: number): $CancellablePromise<void> {
+    return $Call.ByID(1148994291, minutes);
+}
+
 export function Switch(id: string, requestQuit: boolean): $CancellablePromise<app$0.DesktopSwitch> {
     return $Call.ByID(3088536049, id, requestQuit);
+}
+
+export function TrayAnchor(): $CancellablePromise<number> {
+    return $Call.ByID(149660396);
+}
+
+export function Wake(id: string): $CancellablePromise<app$0.Dashboard> {
+    return $Call.ByID(3543863949, id);
 }

@@ -46,7 +46,7 @@ function packageApp(staging) {
       'list',
       '-deps',
       '-tags',
-      'production',
+      mac ? 'production,private_mac_apis' : 'production',
       '-f',
       '{{with .Module}}{{.Path}}|{{.Version}}|{{.Dir}}{{end}}',
       '.',

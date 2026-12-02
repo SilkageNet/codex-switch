@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { expires, parseDate, remaining, trend, windows } from '../src/usage.ts'
+import { combineActivity, expires, parseDate, remaining, trend, windows } from '../src/usage.ts'
 
 test('a weekly-only quota survives and zero remaining is distinct from missing data', () => {
   assert.deepEqual(windows(undefined), [])
@@ -49,4 +49,26 @@ test('only future expiries of available resets are shown', () => {
     ),
     12,
   )
+})
+
+test('overview sums matching UTC days and leaves missing activity undefined', () => {
+  const first = {
+    id: 'first', alias: 'First', active: true,
+    usage: { status: 'fresh', tokenUsage: {
+      summary: { lifetimeTokens: 81 },
+      dailyUsageBuckets: [{ startDate: '2026-12-02', tokens: 5 }],
+    } },
+  }
+  const second = {
+    id: 'second', alias: 'Second', active: false,
+    usage: { status: 'fresh', tokenUsage: {
+      summary: { lifetimeTokens: 19 },
+      dailyUsageBuckets: [{ startDate: '2026-12-02T00:00:00Z', tokens: 3 }],
+    } },
+  }
+  assert.deepEqual(combineActivity([]), { lifetime: undefined, daily: [] })
+  assert.deepEqual(combineActivity([first, second]), {
+    lifetime: 100,
+    daily: [{ startDate: '2026-12-02', tokens: 8 }],
+  })
 })

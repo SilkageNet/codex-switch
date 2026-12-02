@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/SilkageNet/codex-switch/internal/authschema"
 	"github.com/SilkageNet/codex-switch/internal/codexhome"
 	"github.com/SilkageNet/codex-switch/internal/codexlogin"
 	"github.com/SilkageNet/codex-switch/internal/codexusage"
@@ -37,25 +38,71 @@ type DesktopSwitch struct {
 	Message string `json:"message,omitempty"`
 }
 
-func DesktopTraySummary(account accountView) string {
-	if account.Usage == nil || account.Usage.Status == "unavailable" {
-		return account.Alias + "  ·  —"
-	}
-	limit := mainRateLimit(account.Usage.RateLimits)
-	if limit == nil {
-		return account.Alias + "  ·  —"
-	}
-	label := account.Alias
-	for _, window := range []*codexusage.RateLimitWindow{limit.Primary, limit.Secondary} {
-		if window == nil || window.WindowDurationMins == nil {
+const DesktopRefreshInterval = 15 * time.Minute
+
+type DesktopTrayStatus struct {
+	Label     string
+	Tooltip   string
+	Remaining int
+	Available bool
+}
+
+func (view Dashboard) TrayStatus(chinese bool, now time.Time, interval time.Duration) DesktopTrayStatus {
+	status := DesktopTrayStatus{Tooltip: "Codex Switch"}
+	for _, account := range view.Accounts {
+		if !account.Active {
 			continue
 		}
-		label += fmt.Sprintf("  ·  %s %d%%", compactMinutes(*window.WindowDurationMins), min(100, max(0, 100-window.UsedPercent)))
+		status.Tooltip += " · " + account.Alias
+		if account.Usage == nil || account.Usage.Status == "unavailable" {
+			status.Tooltip += " · —"
+			break
+		}
+		limit := mainRateLimit(account.Usage.RateLimits)
+		if limit == nil {
+			status.Tooltip += " · —"
+			break
+		}
+		var tightest *codexusage.RateLimitWindow
+		for _, window := range []*codexusage.RateLimitWindow{limit.Primary, limit.Secondary} {
+			if window == nil {
+				continue
+			}
+			status.Tooltip += " · " + trayWindowLabel(window, min(100, max(0, 100-window.UsedPercent)), chinese)
+			if tightest == nil || window.UsedPercent > tightest.UsedPercent {
+				tightest = window
+			}
+		}
+		if tightest == nil {
+			status.Tooltip += " · —"
+			break
+		}
+		status.Available = true
+		status.Remaining = min(100, max(0, 100-tightest.UsedPercent))
+		status.Label = trayWindowLabel(tightest, status.Remaining, chinese)
+		if account.Usage.Error != "" || now.Sub(account.Usage.FetchedAt) > interval+2*time.Minute ||
+			(tightest.ResetsAt != nil && *tightest.ResetsAt <= now.Unix()) {
+			if chinese {
+				status.Tooltip += " · 上次读取"
+			} else {
+				status.Tooltip += " · Previous reading"
+			}
+		}
+		break
 	}
-	if account.Usage.Status == "stale" || account.Usage.Error != "" {
-		label += "  ·  cached"
+	return status
+}
+
+func trayWindowLabel(window *codexusage.RateLimitWindow, remaining int, chinese bool) string {
+	percent := fmt.Sprintf("%d%%", remaining)
+	if window.WindowDurationMins == nil || *window.WindowDurationMins <= 0 {
+		return percent
 	}
-	return label
+	period := compactMinutes(*window.WindowDurationMins)
+	if chinese {
+		period = strings.NewReplacer("d", "天", "h", "小时", "m", "分钟").Replace(period)
+	}
+	return period + " " + percent
 }
 
 func (options Options) DesktopDashboard() (Dashboard, error) {
@@ -100,6 +147,9 @@ func (options Options) DesktopDashboard() (Dashboard, error) {
 	}
 	for _, profile := range data.Profiles {
 		account := toView(profile, profile.ID == observation.ProfileID)
+		if identity, err := authschema.Parse(profile.Auth); err == nil {
+			account.AvatarURL = identity.PictureURL
+		}
 		account.Usage = usageFromCache(cache, profile.ID, "", time.Now())
 		view.Accounts = append(view.Accounts, account)
 	}
@@ -107,6 +157,14 @@ func (options Options) DesktopDashboard() (Dashboard, error) {
 }
 
 func (options Options) DesktopRefresh(ctx context.Context, id string) (Dashboard, error) {
+	return options.desktopRefresh(ctx, id, false)
+}
+
+func (options Options) DesktopRefreshInBackground(ctx context.Context, id string) (Dashboard, error) {
+	return options.desktopRefresh(ctx, id, true)
+}
+
+func (options Options) desktopRefresh(ctx context.Context, id string, background bool) (Dashboard, error) {
 	runtime, err := options.loadRuntime(false)
 	if err != nil {
 		return Dashboard{}, err
@@ -125,9 +183,26 @@ func (options Options) DesktopRefresh(ctx context.Context, id string) (Dashboard
 		}
 	}
 	if len(ids) > 0 {
-		if _, err := runtime.usageService(options.Version).Refresh(ctx, ids); err != nil {
+		usage := runtime.usageService(options.Version)
+		if background {
+			usage.QueryAttempts = 1
+			usage.QueryTimeout = 8 * time.Second
+		}
+		if _, err := usage.Refresh(ctx, ids); err != nil {
 			return Dashboard{}, err
 		}
+	}
+	return options.DesktopDashboard()
+}
+
+// DesktopWake sends the same isolated request as the CLI wake command.
+func (options Options) DesktopWake(ctx context.Context, id string) (Dashboard, error) {
+	runtime, err := options.loadRuntime(false)
+	if err != nil {
+		return Dashboard{}, err
+	}
+	if err := runtime.wakeAccount(ctx, options.Version, id); err != nil {
+		return Dashboard{}, err
 	}
 	return options.DesktopDashboard()
 }

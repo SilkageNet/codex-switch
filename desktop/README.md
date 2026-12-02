@@ -1,9 +1,28 @@
 # Codex Switch desktop
 
-Open the app to see the current account's remaining quota and token usage. Each
-saved account has its own refresh button and a usage detail view. Switch opens
-a confirmation and may ask you to quit Codex. The menu bar or tray keeps the
-same shortcuts available when the window is closed.
+Click the menu-bar or tray icon to open Codex Switch directly to the current
+login. A successful switch opens the newly signed-in account. Click outside
+the panel or press Escape to hide it. Switch and reconnect are in an
+account's header, and a switch may ask you to quit Codex.
+
+The left rail shows the Overview logo, scrollable account avatars, Add account,
+and Settings. A check identifies the current login. Codex Switch uses the
+profile picture when the saved sign-in includes one and falls back to initials.
+Overview compares remaining quota across accounts and combines their cached
+token activity. Refresh all accounts from Overview or refresh one from its
+details. Saved accounts also refresh in the background. Choose 5, 15, 30, or 60
+minutes in Settings. The default is 15 minutes.
+
+The macOS menu bar shows the current login's tightest remaining quota as a bar
+and percentage. On Windows, a ring wraps the tray logo and its tooltip shows
+the exact value. Settings includes theme, language, and Quit.
+
+When a quota window may need to start, the account header shows a lightning
+button. It runs the same isolated request as `codex-switch account wake` and
+uses a small amount of usage. Enable Auto Wake in Settings to send at most
+one request per account after a detected reset. Codex Switch checks the main
+quota again before sending the request. Auto Wake runs while Codex Switch is
+open and is off by default.
 
 The app reads the CLI's vault and usage cache. Existing users can open the app
 directly. To get started with a new vault, add an account through the official
@@ -35,6 +54,9 @@ node package.mjs
 or `bin/Codex Switch.exe`. `package.mjs` archives the app with its dependency
 license notices. The separate desktop Go module keeps Wails dependencies
 outside the CLI dependency graph.
+
+The macOS build enables Wails' `private_mac_apis` tag so the desktop can show
+through the transparent area around the tray panel.
 
 For frontend development with synthetic data, start `npm --prefix frontend run
 dev` and visit `/?preview`. This preview is excluded from the native app's

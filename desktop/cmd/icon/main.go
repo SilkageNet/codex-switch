@@ -15,6 +15,7 @@ func main() {
 		log.Fatal("usage: icon <output-directory>")
 	}
 	root := os.Args[1]
+	write(filepath.Join(root, "Mark.png"), branding.PNG(96, true))
 	var ico bytes.Buffer
 	png := branding.PNG(256, false)
 	for _, value := range []any{uint16(0), uint16(1), uint16(1), uint32(0), uint16(1), uint16(32), uint32(len(png)), uint32(22)} {
