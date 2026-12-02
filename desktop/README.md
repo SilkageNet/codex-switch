@@ -1,42 +1,58 @@
 # Codex Switch desktop
 
-Click the menu-bar or tray icon to open Codex Switch directly to the current
-login. A successful switch opens the newly signed-in account. Click outside
-the panel or press Escape to hide it. Switch and reconnect are in an
-account's header, and a switch may ask you to quit Codex.
+[Download the latest release](https://github.com/SilkageNet/codex-switch/releases/latest).
+Pick the desktop archive for your platform and verify it against
+`desktop-checksums.txt`.
 
-The left rail shows the Overview logo, scrollable account avatars, Add account,
-and Settings. A check identifies the current login. Codex Switch uses the
-profile picture when the saved sign-in includes one and falls back to initials.
-Overview compares remaining quota across accounts and combines their cached
-token activity. Refresh all accounts from Overview or refresh one from its
-details. Saved accounts also refresh in the background. Choose 5, 15, 30, or 60
-minutes in Settings. The default is 15 minutes.
+| Platform | Archive suffix | Requirements |
+| --- | --- | --- |
+| macOS on Apple Silicon | `darwin_arm64.zip` | macOS 13 or later |
+| macOS on Intel | `darwin_amd64.zip` | macOS 13 or later |
+| Windows x64 | `windows_amd64.zip` | WebView2 |
 
-The macOS menu bar shows the current login's tightest remaining quota as a bar
-and percentage. On Windows, a ring wraps the tray logo and its tooltip shows
-the exact value. Settings includes theme, language, and Quit.
+Desktop archives start with `codex-switch-desktop_`. macOS builds are ad-hoc
+signed. Linux and WSL use the [CLI](../README.md#install-the-cli).
 
-When a quota window may need to start, the account header shows a lightning
-button. It runs the same isolated request as `codex-switch account wake` and
-uses a small amount of usage. Enable Auto Wake in Settings to send at most
-one request per account after a detected reset. Codex Switch checks the main
-quota again before sending the request. Auto Wake runs while Codex Switch is
-open and is off by default.
+## Get started
 
-The app reads the CLI's vault and usage cache. Existing users can open the app
-directly. To get started with a new vault, add an account through the official
-browser sign-in or import the current Codex file-based login. The setup action
-can enable the Codex file store after Codex is closed. Windows may require the
-standalone Codex CLI for sign-in and fresh usage, because the Store app's
-bundled executable is private to that package.
+1. Extract the archive and launch Codex Switch. It runs from the menu bar on
+   macOS and the system tray on Windows.
+2. Click **Add account**. Use **Import current** to save your existing Codex
+   login or **Browser sign-in** to add another account. Existing CLI profiles
+   are available automatically. Account switching uses the Codex file
+   credential store. Follow the setup prompt if the store needs to be enabled.
+3. Open the tray and use the **Switch account** icon in the account header.
+   Codex may need to close before switching.
 
-On GitHub Releases, the `codex-switch-desktop_*.zip` archives use the separate
-`desktop-checksums.txt` checksum file. macOS 13+ packages have an ad-hoc
-signature. Windows x64 packages require WebView2. These are preview packages
-without macOS notarization, Windows publisher signing, or desktop auto-update.
-The Windows app manages Windows accounts. For accounts in WSL, run the existing
-CLI inside the corresponding distribution.
+Live usage and browser sign-in require an official Codex CLI that the app can
+launch. On Windows, use the [standalone Codex CLI](https://learn.chatgpt.com/docs/codex/cli)
+if the CLI bundled in the Microsoft Store app is inaccessible. The Windows
+desktop app manages Windows accounts. Use the CLI inside WSL for WSL accounts.
+
+## Quota and settings
+
+Click the menu-bar or tray icon to open the current account. On macOS the
+status item shows its tightest remaining quota as a percentage and progress bar.
+On Windows the icon has a quota ring, with the exact value in its tooltip.
+Click outside the panel or press Escape to dismiss it.
+
+The account rail shows the current login first and marks it with a check.
+Hover or click another avatar to inspect its usage. Click the logo for the
+overview across accounts. The detail view shows reset times and credits when
+available. Token charts can switch between 7 and 14 days.
+
+<img src="docs/account-usage.png" width="354" alt="An example Codex account showing 5-hour and weekly quota, reset times, credits, and token activity"> <img src="docs/settings.png" width="354" alt="Codex Switch settings for language, appearance, refresh interval, and Auto Wake">
+
+Both screenshots use synthetic account and usage data.
+
+Use **Refresh** for one account or refresh all accounts from **Overview**.
+Background refresh can run every 5, 15, 30, or 60 minutes while Codex Switch
+is open. The default is 15 minutes.
+
+The lightning icon appears in the account header when a quota window may need
+to start. **Wake** sends one minimal Codex request and uses a small amount of
+quota. **Auto Wake** is off by default. If enabled, it rechecks a detected
+reset and sends at most one request per account for that reset.
 
 ## Build locally
 
@@ -58,6 +74,7 @@ outside the CLI dependency graph.
 The macOS build enables Wails' `private_mac_apis` tag so the desktop can show
 through the transparent area around the tray panel.
 
-For frontend development with synthetic data, start `npm --prefix frontend run
-dev` and visit `/?preview`. This preview is excluded from the native app's
-production build. Run `npm --prefix frontend test` for quota-display tests.
+For frontend development or screenshots with synthetic data, start
+`npm --prefix frontend run dev` and visit `/?preview`. The preview is excluded
+from the native app's production build. Run `npm --prefix frontend test` for
+quota-display tests.

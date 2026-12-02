@@ -2,7 +2,8 @@ import type { Board, Usage } from './usage'
 
 const now = Date.now()
 const unix = Math.floor(now / 1000)
-const sample = [182, 310, 97, 341, 228, 422, 290, 350, 391, 132, 495, 274, 382, 213]
+// Demo accounts and usage values are synthetic. Keep real account data out of this fixture.
+const sample = [22, 31, 14, 43, 28, 58, 34, 49, 39, 25, 65, 44, 55, 36]
 function usage(short: number, week: number, tokens: number): Usage {
   return {
     status: 'fresh',
@@ -12,7 +13,7 @@ function usage(short: number, week: number, tokens: number): Usage {
       rateLimits: {
         primary: { usedPercent: short, windowDurationMins: 300, resetsAt: unix + 8350 },
         secondary: { usedPercent: week, windowDurationMins: 10080, resetsAt: unix + 405400 },
-        credits: { hasCredits: true, unlimited: false, balance: '61287' },
+        credits: { hasCredits: true, unlimited: false, balance: '2400' },
       },
       rateLimitResetCredits: {
         availableCount: 2,
@@ -20,7 +21,7 @@ function usage(short: number, week: number, tokens: number): Usage {
       },
     },
     tokenUsage: {
-      summary: { lifetimeTokens: tokens, peakDailyTokens: 495e6, currentStreakDays: 6 },
+      summary: { lifetimeTokens: tokens, peakDailyTokens: 65e6, currentStreakDays: 6 },
       dailyUsageBuckets: sample.map((value, index) => ({
         startDate: new Date(now - (13 - index) * 864e5).toISOString().slice(0, 10),
         tokens: value * 1e6,
@@ -41,16 +42,16 @@ const board: Board = {
       alias: 'Personal',
       email: 'personal@example.com',
       wakeNotNeeded: true,
-      usage: usage(24, 67, 16.4e9),
+      usage: usage(18, 41, 1.28e9),
     },
-    { id: 'studio', active: false, alias: 'Studio', email: 'studio@example.com', usage: usage(9, 12, 3.8e9) },
+    { id: 'studio', active: false, alias: 'Studio', email: 'studio@example.com', usage: usage(9, 23, 840e6) },
     {
       id: 'lab',
       active: false,
       alias: 'Lab',
       email: 'lab@example.com',
       usage: {
-        ...usage(62, 95, 7.6e9),
+        ...usage(63, 89, 960e6),
         fetchedAt: new Date(now - 26 * 60000).toISOString(),
         error: 'Sign in again to refresh this account.',
       },
