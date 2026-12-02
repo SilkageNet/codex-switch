@@ -7,12 +7,16 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"path/filepath"
 	"runtime"
+	"strings"
 	"sync"
 	"sync/atomic"
+	"time"
 
 	"github.com/SilkageNet/codex-switch/desktop/internal/branding"
 	core "github.com/SilkageNet/codex-switch/internal/app"
+	"github.com/SilkageNet/codex-switch/internal/atomicfile"
 	"github.com/SilkageNet/codex-switch/internal/config"
 	"github.com/wailsapp/wails/v3/pkg/application"
 	"github.com/wailsapp/wails/v3/pkg/events"
@@ -43,7 +47,26 @@ type DesktopService struct {
 	preferences   func(string, bool)
 	preferenceMu  sync.Mutex
 	preferenceSeq int
+	trayMode      atomic.Bool
+	changeMode    func(bool) error
+	hideWindow    func()
+	quitApp       func()
 }
+
+func (service *DesktopService) TrayMode() bool { return service.trayMode.Load() }
+
+func (service *DesktopService) SetTrayMode(enabled bool) error {
+	service.preferenceMu.Lock()
+	defer service.preferenceMu.Unlock()
+	if service.TrayMode() == enabled {
+		return nil
+	}
+	return service.changeMode(enabled)
+}
+
+func (service *DesktopService) HideHUD() { service.hideWindow() }
+
+func (service *DesktopService) QuitApp() { service.quitApp() }
 
 func (service *DesktopService) ApplyPreferences(language string, alwaysOnTop bool, sequence int) {
 	service.preferenceMu.Lock()
@@ -131,17 +154,31 @@ func main() {
 		log.Fatal(err)
 	}
 	service := &DesktopService{options: core.Options{Version: version}}
+	presentationPath := filepath.Join(paths.Root, "desktop-presentation")
+	if data, err := atomicfile.ReadLimited(presentationPath, 32); err == nil {
+		service.trayMode.Store(strings.TrimSpace(string(data)) == "tray")
+	}
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	var window atomic.Pointer[application.WebviewWindow]
+	var tray *application.SystemTray
+	var visibilityEpoch atomic.Uint64
 	show := func() {
 		if active := window.Load(); active != nil {
+			visibilityEpoch.Add(1)
+			if service.TrayMode() {
+				_ = tray.PositionWindow(active, 6)
+			}
 			active.Show()
 			active.Restore()
 			active.Focus()
 		}
 	}
 	icon := branding.PNG(128, false)
+	activationPolicy := application.ActivationPolicyRegular
+	if service.TrayMode() {
+		activationPolicy = application.ActivationPolicyAccessory
+	}
 	app := application.New(application.Options{
 		Name:       "Codex Switch",
 		Icon:       icon,
@@ -152,11 +189,11 @@ func main() {
 			UniqueID:               fmt.Sprintf("net.silkage.codex-switch.%x", sha256.Sum256([]byte(paths.Root))),
 			OnSecondInstanceLaunch: func(application.SecondInstanceData) { show() },
 		},
-		Mac: application.MacOptions{ApplicationShouldTerminateAfterLastWindowClosed: false},
+		Mac: application.MacOptions{ActivationPolicy: activationPolicy, ApplicationShouldTerminateAfterLastWindowClosed: false},
 	})
 	w := app.Window.NewWithOptions(application.WebviewWindowOptions{
 		Name: "main", Title: "Codex Switch", URL: "/", Width: railWindowWidth, Height: railWindowBaseHeight,
-		Frameless: true, DisableResize: true,
+		Frameless: true, DisableResize: true, Hidden: service.TrayMode(),
 		BackgroundType: application.BackgroundTypeTransparent,
 		Mac: application.MacWindow{
 			Backdrop:      application.MacBackdropTransparent,
@@ -164,27 +201,75 @@ func main() {
 			DisableShadow: true,
 		},
 	})
-	configureHUDPlacement(app, w, paths.Root, service)
+	tray = app.SystemTray.New()
+	configureHUDPlacement(app, w, tray, paths.Root, service)
 	window.Store(w)
-	tray := app.SystemTray.New()
+	service.hideWindow = func() {
+		visibilityEpoch.Add(1)
+		w.Hide()
+	}
+	service.quitApp = app.Quit
 	if runtime.GOOS == "darwin" {
 		tray.SetTemplateIcon(branding.PNG(36, true))
 	} else {
 		tray.SetIcon(icon)
 	}
 	tray.SetTooltip("Codex Switch")
-	tray.OnClick(func() {
-		if w.IsVisible() && w.IsFocused() {
-			w.Hide()
+	toggle := func() {
+		if w.IsVisible() && (service.TrayMode() || w.IsFocused()) {
+			service.hideWindow()
 		} else {
 			show()
 		}
+	}
+	tray.OnClick(toggle)
+	tray.OnRightClick(func() {
+		if service.TrayMode() {
+			toggle()
+		} else {
+			tray.ShowMenu()
+		}
+	})
+	w.OnWindowEvent(events.Common.WindowLostFocus, func(*application.WindowEvent) {
+		if !service.TrayMode() {
+			return
+		}
+		epoch := visibilityEpoch.Load()
+		// The tray click can briefly take focus away before its toggle runs.
+		time.AfterFunc(180*time.Millisecond, func() {
+			if ctx.Err() == nil && service.TrayMode() && visibilityEpoch.Load() == epoch && !w.IsFocused() {
+				service.hideWindow()
+			}
+		})
 	})
 	var lastMenu string
+	var lastStatus core.DesktopTrayStatus
 	var trayMu sync.Mutex
 	var trayView core.Dashboard
 	var chinese bool
+	var alwaysOnTop bool
 	buildMenu := func(view core.Dashboard) {
+		status := view.TrayStatus(chinese, time.Now())
+		if status != lastStatus {
+			tray.SetLabel(status.Label)
+			tray.SetTooltip(status.Tooltip)
+			if runtime.GOOS == "windows" &&
+				(status.Available != lastStatus.Available || status.Remaining != lastStatus.Remaining) {
+				if status.Available {
+					tray.SetIcon(branding.QuotaPNG(status.Remaining))
+				} else {
+					tray.SetIcon(icon)
+				}
+			}
+			lastStatus = status
+		}
+		if service.TrayMode() {
+			if lastMenu != "tray" {
+				lastMenu = "tray"
+				tray.SetMenu(nil)
+			}
+			return
+		}
 		key := fmt.Sprint(chinese, view.CanSwitch, view.LiveState)
 		for _, account := range view.Accounts {
 			key += fmt.Sprint(account.ID, account.Active, core.DesktopTraySummary(account, chinese))
@@ -194,7 +279,6 @@ func main() {
 		}
 		lastMenu = key
 		menu := app.NewMenu()
-		tooltip := "Codex Switch"
 		label := func(en, zh string) string {
 			if chinese {
 				return zh
@@ -216,7 +300,6 @@ func main() {
 			for _, account := range view.Accounts {
 				accountLabel := core.DesktopTraySummary(account, chinese)
 				if account.Active {
-					tooltip += " · " + accountLabel
 					accountLabel = "✓  " + accountLabel
 				}
 				accounts.Add(accountLabel).OnClick(func(*application.Context) {
@@ -229,9 +312,8 @@ func main() {
 				w.EmitEvent("refresh-all-requested")
 			})
 		}
-		tray.SetTooltip(tooltip)
 		menu.AddSeparator()
-		menu.Add(label("Hide window", "隐藏窗口")).OnClick(func(*application.Context) { w.Hide() })
+		menu.Add(label("Hide window", "隐藏窗口")).OnClick(func(*application.Context) { service.hideWindow() })
 		menu.Add(label("Quit Codex Switch", "退出 Codex Switch")).OnClick(func(*application.Context) { app.Quit() })
 		tray.SetMenu(menu)
 	}
@@ -241,20 +323,44 @@ func main() {
 		trayView = view
 		buildMenu(view)
 	}
-	service.preferences = func(language string, alwaysOnTop bool) {
-		w.SetAlwaysOnTop(alwaysOnTop)
+	service.preferences = func(language string, onTop bool) {
+		alwaysOnTop = onTop
+		w.SetAlwaysOnTop(onTop && !service.TrayMode())
 		trayMu.Lock()
 		defer trayMu.Unlock()
 		chinese = language == "zh-CN"
 		buildMenu(trayView)
 	}
+	service.changeMode = func(enabled bool) error {
+		mode := "window\n"
+		if enabled {
+			mode = "tray\n"
+		}
+		if err := atomicfile.Write(presentationPath, []byte(mode), 0o600); err != nil {
+			return err
+		}
+		service.trayMode.Store(enabled)
+		visibilityEpoch.Add(1)
+		setDockVisible(!enabled)
+		if w.IsVisible() {
+			w.Focus()
+		}
+		w.SetAlwaysOnTop(alwaysOnTop && !enabled)
+		trayMu.Lock()
+		defer trayMu.Unlock()
+		buildMenu(trayView)
+		return nil
+	}
 	service.updateTray(core.Dashboard{})
 	app.Event.OnApplicationEvent(events.Common.ApplicationStarted, func(*application.ApplicationEvent) {
-		go service.refreshInBackground(ctx, func() { w.EmitEvent("usage-updated") })
+		go func() {
+			_, _ = service.Dashboard()
+			service.refreshInBackground(ctx, func() { w.EmitEvent("usage-updated") })
+		}()
 	})
 	w.RegisterHook(events.Common.WindowClosing, func(event *application.WindowEvent) {
 		event.Cancel()
-		w.Hide()
+		service.hideWindow()
 	})
 	if err := app.Run(); err != nil {
 		log.Fatal(err)

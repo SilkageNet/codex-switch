@@ -1,5 +1,5 @@
 import type { CSSProperties } from 'react'
-import { AlertCircle, Check, Clock3, GripHorizontal, Plus, Settings } from 'lucide-react'
+import { AlertCircle, Check, Clock3, GripHorizontal, Plus, RefreshCw, Settings } from 'lucide-react'
 import { t } from './format'
 import {
   lowQuotaThreshold,
@@ -63,6 +63,9 @@ export function AccountRail({
   add,
   settings,
   settingsOpen,
+  refreshAll,
+  refreshDisabled,
+  refreshing,
 }: {
   accounts: Account[]
   disabled: boolean
@@ -76,6 +79,9 @@ export function AccountRail({
   add: () => void
   settings: () => void
   settingsOpen: boolean
+  refreshAll?: () => void
+  refreshDisabled: boolean
+  refreshing: boolean
 }) {
   return (
     <aside
@@ -142,14 +148,26 @@ export function AccountRail({
         >
           <Plus size={14} />
         </button>
-        <div
-          className="rail-grip"
-          data-window-drag
-          title={t('Drag to move', '拖动窗口')}
-          aria-label={t('Drag to move', '拖动窗口')}
-        >
-          <GripHorizontal size={16} />
-        </div>
+        {refreshAll ? (
+          <button
+            type="button"
+            title={t('Refresh all accounts', '刷新所有账号')}
+            aria-label={t('Refresh all accounts', '刷新所有账号')}
+            disabled={disabled || refreshDisabled || !accounts.length}
+            onClick={refreshAll}
+          >
+            <RefreshCw size={14} className={refreshing ? 'spin' : undefined} />
+          </button>
+        ) : (
+          <div
+            className="rail-grip"
+            data-window-drag
+            title={t('Drag to move', '拖动窗口')}
+            aria-label={t('Drag to move', '拖动窗口')}
+          >
+            <GripHorizontal size={16} />
+          </div>
+        )}
         <button
           type="button"
           title={t('Settings', '设置')}

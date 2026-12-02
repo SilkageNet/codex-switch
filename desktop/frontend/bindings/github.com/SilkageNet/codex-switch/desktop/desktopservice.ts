@@ -25,6 +25,10 @@ export function EnableSwitching(): $CancellablePromise<void> {
     return $Call.ByID(750816634);
 }
 
+export function HideHUD(): $CancellablePromise<void> {
+    return $Call.ByID(3231096878);
+}
+
 export function Import(alias: string): $CancellablePromise<void> {
     return $Call.ByID(895583060, alias);
 }
@@ -37,6 +41,10 @@ export function MoveHUD(drag: number, sequence: number, dx: number, dy: number, 
     return $Call.ByID(2643716469, drag, sequence, dx, dy, finished);
 }
 
+export function QuitApp(): $CancellablePromise<void> {
+    return $Call.ByID(2975844829);
+}
+
 export function Refresh(id: string): $CancellablePromise<app$0.Dashboard> {
     return $Call.ByID(1467098548, id);
 }
@@ -45,6 +53,14 @@ export function SetHUDFrame(mode: string, accountCount: number, sequence: number
     return $Call.ByID(147027461, mode, accountCount, sequence);
 }
 
+export function SetTrayMode(enabled: boolean): $CancellablePromise<void> {
+    return $Call.ByID(3842935720, enabled);
+}
+
 export function Switch(id: string, requestQuit: boolean): $CancellablePromise<app$0.DesktopSwitch> {
     return $Call.ByID(3088536049, id, requestQuit);
+}
+
+export function TrayMode(): $CancellablePromise<boolean> {
+    return $Call.ByID(2883434746);
 }

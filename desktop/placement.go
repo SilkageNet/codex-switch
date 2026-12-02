@@ -30,7 +30,7 @@ func hudSize(mode string, accountCount int) (width, height, railHeight int) {
 	case "detail":
 		return 576 + 2*hudInset, max(372+2*hudInset, railHeight), railHeight
 	case "settings":
-		return 432 + 2*hudInset, max(174+2*hudInset, railHeight), railHeight
+		return 432 + 2*hudInset, max(218+2*hudInset, railHeight), railHeight
 	case "account-form":
 		return 432 + 2*hudInset, max(218+2*hudInset, railHeight), railHeight
 	default:
@@ -59,7 +59,7 @@ func placeHUD(area application.Rect, rail application.Point, width, height, rail
 	return application.Rect{X: x, Y: y, Width: width, Height: height}, placement
 }
 
-func configureHUDPlacement(app *application.App, w *application.WebviewWindow, root string, service *DesktopService) {
+func configureHUDPlacement(app *application.App, w *application.WebviewWindow, tray *application.SystemTray, root string, service *DesktopService) {
 	file := filepath.Join(root, "desktop-window.json")
 	var rail *application.Point
 	if data, err := atomicfile.ReadLimited(file, 1024); err == nil {
@@ -67,6 +67,7 @@ func configureHUDPlacement(app *application.App, w *application.WebviewWindow, r
 	}
 	var frame application.Rect
 	var placement HUDPlacement
+	inTray := false
 	remember := func() {
 		if frame.IsEmpty() {
 			return
@@ -88,7 +89,16 @@ func configureHUDPlacement(app *application.App, w *application.WebviewWindow, r
 		}
 	}
 	service.setFrame = func(mode string, count int) HUDPlacement {
-		remember()
+		if !inTray {
+			remember()
+		}
+		inTray = mode == "tray"
+		if inTray {
+			width, height, _ := hudSize("detail", count)
+			w.SetSize(width, height)
+			_ = tray.PositionWindow(w, 6)
+			return HUDPlacement{}
+		}
 		width, height, railHeight := hudSize(mode, count)
 		screen := app.Screen.GetPrimary()
 		if screen == nil {
@@ -112,7 +122,7 @@ func configureHUDPlacement(app *application.App, w *application.WebviewWindow, r
 	var drag, moveSequence int
 	var start application.Rect
 	service.moveFrame = func(id, sequence, dx, dy int, finished bool) {
-		if id < drag || (id == drag && sequence <= moveSequence) {
+		if inTray || service.TrayMode() || id < drag || (id == drag && sequence <= moveSequence) {
 			return
 		}
 		if id != drag {

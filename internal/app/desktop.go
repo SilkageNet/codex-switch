@@ -39,6 +39,52 @@ type DesktopSwitch struct {
 
 const DesktopRefreshInterval = 15 * time.Minute
 
+type DesktopTrayStatus struct {
+	Label     string
+	Tooltip   string
+	Remaining int
+	Available bool
+}
+
+func (view Dashboard) TrayStatus(chinese bool, now time.Time) DesktopTrayStatus {
+	status := DesktopTrayStatus{Tooltip: "Codex Switch"}
+	for _, account := range view.Accounts {
+		if !account.Active {
+			continue
+		}
+		status.Tooltip += " · " + DesktopTraySummary(account, chinese)
+		if account.Usage == nil || account.Usage.Status == "unavailable" {
+			break
+		}
+		limit := mainRateLimit(account.Usage.RateLimits)
+		if limit == nil {
+			break
+		}
+		var tightest *codexusage.RateLimitWindow
+		for _, window := range []*codexusage.RateLimitWindow{limit.Primary, limit.Secondary} {
+			if window != nil && (tightest == nil || window.UsedPercent > tightest.UsedPercent) {
+				tightest = window
+			}
+		}
+		if tightest == nil {
+			break
+		}
+		status.Available = true
+		status.Remaining = min(100, max(0, 100-tightest.UsedPercent))
+		status.Label = trayWindowLabel(tightest, status.Remaining, chinese)
+		if account.Usage.Error != "" || now.Sub(account.Usage.FetchedAt) > DesktopRefreshInterval+2*time.Minute ||
+			(tightest.ResetsAt != nil && *tightest.ResetsAt <= now.Unix()) {
+			if chinese {
+				status.Tooltip += " · 上次读取"
+			} else {
+				status.Tooltip += " · Previous reading"
+			}
+		}
+		break
+	}
+	return status
+}
+
 func DesktopTraySummary(account accountView, chinese bool) string {
 	if account.Usage == nil || account.Usage.Status == "unavailable" {
 		return account.Alias + "  ·  —"
@@ -49,17 +95,24 @@ func DesktopTraySummary(account accountView, chinese bool) string {
 	}
 	label := account.Alias
 	for _, window := range []*codexusage.RateLimitWindow{limit.Primary, limit.Secondary} {
-		if window == nil || window.WindowDurationMins == nil {
+		if window == nil {
 			continue
 		}
-		minutes := *window.WindowDurationMins
-		period := compactMinutes(minutes)
-		if chinese {
-			period = strings.NewReplacer("d", "天", "h", "小时", "m", "分钟").Replace(period)
-		}
-		label += fmt.Sprintf("  ·  %s %d%%", period, min(100, max(0, 100-window.UsedPercent)))
+		label += "  ·  " + trayWindowLabel(window, min(100, max(0, 100-window.UsedPercent)), chinese)
 	}
 	return label
+}
+
+func trayWindowLabel(window *codexusage.RateLimitWindow, remaining int, chinese bool) string {
+	percent := fmt.Sprintf("%d%%", remaining)
+	if window.WindowDurationMins == nil || *window.WindowDurationMins <= 0 {
+		return percent
+	}
+	period := compactMinutes(*window.WindowDurationMins)
+	if chinese {
+		period = strings.NewReplacer("d", "天", "h", "小时", "m", "分钟").Replace(period)
+	}
+	return period + " " + percent
 }
 
 func (options Options) DesktopDashboard() (Dashboard, error) {

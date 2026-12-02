@@ -94,6 +94,31 @@ body {
 .hud-shell[data-raised='true'] .detail-panel {
   align-self: end;
 }
+.hud-shell[data-presentation='tray'] {
+  align-items: stretch;
+  width: var(--hud-width);
+  gap: 0;
+  overflow: hidden;
+  border: 1px solid var(--frame);
+  border-radius: 13px;
+  background: var(--surface);
+}
+.hud-shell[data-presentation='tray'] .account-rail {
+  border: 0;
+  border-inline-end: 1px solid var(--rule);
+  border-radius: 0;
+}
+.hud-shell[data-presentation='tray'] .rail-actions {
+  margin-block-start: auto;
+}
+.hud-shell[data-presentation='tray'] .detail-panel {
+  flex: 1;
+  max-width: none;
+  max-height: calc(var(--hud-height) - 2px);
+  border: 0;
+  border-radius: 0;
+  animation: none;
+}
 .account-rail,
 .hud-panel {
   border: 1px solid var(--frame);
@@ -342,6 +367,9 @@ button:disabled {
 .preference-row input {
   accent-color: var(--signal);
   cursor: pointer;
+}
+.preference-quit {
+  margin-inline-start: auto;
 }
 button svg {
   flex-shrink: 0;

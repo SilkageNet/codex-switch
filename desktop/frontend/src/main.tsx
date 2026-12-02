@@ -62,6 +62,7 @@ const isPreview = import.meta.env.DEV && new URLSearchParams(location.search).ha
 const backend: Backend = isPreview ? (await import('./preview')).preview : nativeBackend
 const errorText = (error: unknown) => (error instanceof Error ? error.message : String(error))
 const initialPreferences = readPreferences()
+if (!isPreview) initialPreferences.trayMode = await DesktopService.TrayMode().catch(() => false)
 const colorScheme = window.matchMedia('(prefers-color-scheme: dark)')
 
 function applyTheme(theme: Preferences['theme']) {
@@ -113,12 +114,18 @@ function App() {
   const [board, setBoard] = useState<Board>()
   const [now, setNow] = useState(Date.now)
   const [sheet, setSheet] = useState<Sheet | null>(null)
-  const [hud, dispatchHUD] = useReducer(updateHUD, collapsed)
+  const [hud, dispatchHUD] = useReducer(
+    updateHUD,
+    initialPreferences.trayMode ? { phase: 'pinned', id: null } : collapsed,
+  )
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [preferences, setPreferences] = useState(initialPreferences)
+  const [changingMode, setChangingMode] = useState(false)
+  const [modeError, setModeError] = useState<string | null>(null)
   const [language, updateLanguage] = useState(initialLanguage)
   const mode = hudMode(hud)
-  const dragEvents = useWindowDrag(!isPreview, () => {
+  const trayMode = preferences.trayMode
+  const dragEvents = useWindowDrag(!isPreview && !trayMode, () => {
     if (mode === 'preview' && 'id' in hud) dispatchHUD({ type: 'select', id: hud.id })
   })
   const showSettings = mode === 'pinned' && settingsOpen
@@ -153,7 +160,20 @@ function App() {
     }
   }, [mode, showAccountForm])
 
-  function changePreferences(next: Preferences) {
+  async function changePreferences(next: Preferences) {
+    if (changingMode) return
+    if (next.trayMode !== trayMode) {
+      setChangingMode(true)
+      setModeError(null)
+      try {
+        if (!isPreview) await DesktopService.SetTrayMode(next.trayMode)
+      } catch (error) {
+        setModeError(errorText(error))
+        return
+      } finally {
+        setChangingMode(false)
+      }
+    }
     savePreferences(next)
     updateLanguage(applyLanguage(next.language))
     applyTheme(next.theme)
@@ -214,6 +234,11 @@ function App() {
     formReturn.current = null
     setSheet(null)
   }
+  function dismissPanel() {
+    if (!trayMode) dispatchHUD({ type: 'collapse' })
+    else if (showSettings) setSettingsOpen(false)
+    else if (!isPreview) void DesktopService.HideHUD()
+  }
   const showManagementFromTray = useEffectEvent((entry: string) => {
     if (op.current) return
     if (entry === 'add') open({ kind: 'add' })
@@ -267,8 +292,15 @@ function App() {
     return () => window.clearTimeout(timer)
   }, [hud])
   const accountCount = board?.accounts.length ?? 0
-  const frameMode =
-    mode === 'collapsed' ? mode : showAccountForm ? 'account-form' : showSettings ? 'settings' : 'detail'
+  const frameMode = trayMode
+    ? 'tray'
+    : mode === 'collapsed'
+      ? mode
+      : showAccountForm
+        ? 'account-form'
+        : showSettings
+          ? 'settings'
+          : 'detail'
   useEffect(() => {
     if (isPreview) return
     const sequence = ++frameSequence.current
@@ -280,7 +312,7 @@ function App() {
     if (event.key !== 'Escape' || event.defaultPrevented) return
     if (sheet) {
       if (!sheetLocked) closeSheet()
-    } else dispatchHUD({ type: 'collapse' })
+    } else dismissPanel()
   })
   useEffect(() => {
     void load(true)
@@ -393,6 +425,7 @@ function App() {
     <div
       {...dragEvents}
       className="hud-shell"
+      data-presentation={trayMode ? 'tray' : 'window'}
       data-mode={mode}
       data-side={mode !== 'collapsed' && placement.onLeft ? 'left' : 'right'}
       data-raised={mode !== 'collapsed' && placement.railOffset > 0}
@@ -410,13 +443,16 @@ function App() {
         select={(id) => {
           closeSheet(false)
           setSettingsOpen(false)
-          dispatchHUD({ type: 'select', id, toggle: !showSettings && !sheetOpen })
+          dispatchHUD({ type: 'select', id, toggle: !trayMode && !showSettings && !sheetOpen })
         }}
         add={() => open({ kind: 'add' })}
+        refreshAll={trayMode ? () => void refresh() : undefined}
+        refreshDisabled={!!busy}
+        refreshing={busy === 'refresh'}
         settingsOpen={settingsOpen && mode === 'pinned'}
         settings={() => {
           closeSheet(false)
-          if (settingsOpen && hud.phase === 'pinned') dispatchHUD({ type: 'collapse' })
+          if (showSettings) dismissPanel()
           else {
             setSettingsOpen(true)
             dispatchHUD({ type: 'select', id: null })
@@ -503,7 +539,7 @@ function App() {
                   if (showAccountForm) closeSheet()
                   else {
                     closeSheet(false)
-                    dispatchHUD({ type: 'collapse' })
+                    dismissPanel()
                   }
                 }}
               >
@@ -650,7 +686,16 @@ function App() {
               cancelLogin={() => login.current?.cancel?.()}
             />
           ) : showSettings ? (
-            <PreferencesPanel value={preferences} change={changePreferences} />
+            <PreferencesPanel
+              value={preferences}
+              change={(next) => void changePreferences(next)}
+              changingMode={changingMode}
+              modeError={modeError}
+              busy={!!busy}
+              quit={() => {
+                if (!isPreview) void DesktopService.QuitApp()
+              }}
+            />
           ) : (
             <main>
               {message && (

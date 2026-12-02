@@ -18,6 +18,13 @@ The plus button in the rail opens the same add form, with browser sign-in and
 import options. Settings let you choose the language and appearance and opt in
 to keeping the window on top. Preferences are saved on this device.
 
+Choose Tray only under Display mode to hide the floating window. The menu bar
+or tray icon opens a single panel with accounts, usage, refresh, adding and
+settings. Clicking away hides the panel, and Quit is in Settings. The macOS
+menu bar shows the active account's tightest remaining quota next to the icon.
+On Windows, the tray icon shows a quota ring and the tooltip shows the exact
+value. A tooltip also marks an older reading when refresh is overdue.
+
 The app reads the CLI's vault and usage cache. Existing users can open the app
 directly. To get started with a new vault, add an account through the official
 browser sign-in or import the current Codex file-based login. The setup action
