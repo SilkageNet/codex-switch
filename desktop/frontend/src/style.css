@@ -110,18 +110,26 @@ body {
   border-radius: 11px;
 }
 .rail-list {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
   min-height: 0;
+  padding-block: 3px;
   overflow: auto;
   scrollbar-width: thin;
+}
+.rail-list:empty {
+  display: none;
 }
 .rail-account {
   --rail-tone: var(--signal);
   display: flex;
+  flex: none;
   align-items: center;
   text-align: left;
   width: calc(100% - 8px);
   min-width: 0;
-  height: 34px;
+  height: 30px;
   margin-inline: 4px;
   padding: 0 4px;
   gap: 7px;

@@ -6,6 +6,15 @@ import (
 	"github.com/wailsapp/wails/v3/pkg/application"
 )
 
+func TestCollapsedHUDFitsRailRows(t *testing.T) {
+	for count, want := range map[int]int{0: 32, 1: 68, 2: 101, 3: 134, 6: 233, 7: 233} {
+		_, height, _ := hudSize("collapsed", count)
+		if height != want {
+			t.Errorf("collapsed height with %d accounts = %d, want %d", count, height, want)
+		}
+	}
+}
+
 func TestExpandedHUDKeepsRailAtAnchor(t *testing.T) {
 	area := application.Rect{X: -1440, Y: 24, Width: 1440, Height: 880}
 	for _, tc := range []struct {

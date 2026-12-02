@@ -11,6 +11,10 @@ import (
 // hudInset matches the transparent inset around the CSS rail and panel.
 const hudInset = 2
 const railWindowWidth = 124 + 2*hudInset
+const railWindowBaseHeight = 28 + 2*hudInset
+
+// Keep the window's row sizing in sync with .rail-list and .rail-account.
+const railRowHeight, railRowGap = 30, 3
 
 type HUDPlacement struct {
 	OnLeft     bool `json:"onLeft"`
@@ -18,7 +22,10 @@ type HUDPlacement struct {
 }
 
 func hudSize(mode string, accountCount int) (width, height, railHeight int) {
-	railHeight = 28 + 34*min(6, max(0, accountCount)) + 2*hudInset
+	railHeight = railWindowBaseHeight
+	if rows := min(6, accountCount); rows > 0 {
+		railHeight += rows*railRowHeight + (rows+1)*railRowGap
+	}
 	switch mode {
 	case "detail":
 		return 576 + 2*hudInset, max(372+2*hudInset, railHeight), railHeight
