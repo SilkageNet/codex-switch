@@ -9,6 +9,7 @@ declare module "@wailsio/runtime" {
     namespace Events {
         interface CustomEvents {
             "account-selected": string;
+            "refresh-all-requested": void;
         }
     }
 }

@@ -1,5 +1,5 @@
 import type { CSSProperties } from 'react'
-import { AlertCircle, Check, Plus, Terminal } from 'lucide-react'
+import { AlertCircle, Check, Plus } from 'lucide-react'
 import { absolute, countdown, t } from './format'
 import { parseDate, primaryRate, remaining, windows, type Account, type Window } from './usage'
 
@@ -43,7 +43,6 @@ export function AccountRail({
   unhover,
   select,
   add,
-  open,
 }: {
   accounts: Account[]
   selected?: string | null
@@ -54,7 +53,6 @@ export function AccountRail({
   unhover: (id: string) => void
   select: (id: string) => void
   add: () => void
-  open: () => void
 }) {
   return (
     <aside
@@ -63,26 +61,6 @@ export function AccountRail({
       onPointerLeave={leave}
       aria-label={t('Accounts', '账号条')}
     >
-      <div className="rail-header">
-        <button
-          type="button"
-          className="icon-button rail-brand"
-          title="Codex Switch"
-          aria-label={t('Open Codex Switch', '打开 Codex Switch')}
-          onClick={open}
-        >
-          <Terminal size={15} />
-        </button>
-        <button
-          type="button"
-          className="icon-button"
-          title={t('Add account', '添加账号')}
-          aria-label={t('Add account', '添加账号')}
-          onClick={add}
-        >
-          <Plus size={15} />
-        </button>
-      </div>
       <nav
         className="rail-list"
         aria-label={t('View account usage', '查看账号用量')}
@@ -131,6 +109,15 @@ export function AccountRail({
           )
         })}
       </nav>
+      <button
+        type="button"
+        className="rail-add"
+        title={t('Add account', '添加账号')}
+        aria-label={t('Add account', '添加账号')}
+        onClick={add}
+      >
+        <Plus size={13} />
+      </button>
     </aside>
   )
 }

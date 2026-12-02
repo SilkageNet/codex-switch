@@ -13,3 +13,8 @@ import "../github.com/wailsapp/wails/v3/internal/eventcreate.js";
  */
 export const AccountSelected = "account-selected";
 
+/**
+ * Name of the custom event "refresh-all-requested".
+ */
+export const RefreshAllRequested = "refresh-all-requested";
+

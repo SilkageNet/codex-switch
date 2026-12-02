@@ -7,10 +7,9 @@ import {
   Clock3,
   Coins,
   KeyRound,
-  RefreshCw,
   RotateCcw,
 } from 'lucide-react'
-import { absolute, age, compact, countdown, duration, full, t } from './format'
+import { absolute, compact, countdown, duration, full, t } from './format'
 import {
   expires,
   parseDate,
@@ -169,7 +168,6 @@ export function UsageHUD({
   busy,
   canSwitch,
   canReconnect,
-  refresh,
   switchTo,
   reconnect,
 }: {
@@ -178,7 +176,6 @@ export function UsageHUD({
   busy: string
   canSwitch: boolean
   canReconnect: boolean
-  refresh: (id: string) => void
   switchTo: (id: string) => void
   reconnect: (id: string) => void
 }) {
@@ -193,33 +190,14 @@ export function UsageHUD({
           window,
         })),
   )
-  const date = parseDate(usage?.fetchedAt)
   return (
     <section className="hud-body" aria-label={t(`${account.alias} usage`, `${account.alias}用量`)}>
-      <header className="section-heading quota-heading">
-        <h2>{t('Remaining', '剩余额度')}</h2>
-        {usage?.planType && <span className="plan">{usage.planType}</span>}
-        {date && (
-          <span className="snapshot-time" title={date.toLocaleString()}>
-            {age(date, now)}
-          </span>
-        )}
-        <button
-          className="icon-button"
-          title={t('Refresh account', '刷新此账号')}
-          aria-label={t(`Refresh ${account.alias}`, `刷新 ${account.alias}`)}
-          disabled={!!busy}
-          onClick={() => refresh(account.id)}
-        >
-          <RefreshCw size={14} className={busy === account.id || busy === 'refresh' ? 'spin' : ''} />
-        </button>
-      </header>
       {usage?.error && (
         <p className="inline-error" role="status" title={usage.error}>
           <AlertCircle size={13} /> <span>{usage.error}</span>
         </p>
       )}
-      <div className="quota-grid">
+      <div className="quota-grid" role="group" aria-label={t('Remaining quota', '剩余额度')}>
         {primaryRows.map(({ name, window }, index) => (
           <QuotaReadout key={index} name={name} window={window} now={now} />
         ))}

@@ -59,17 +59,6 @@ body {
   overflow: hidden;
   border-radius: 13px;
 }
-.rail-header {
-  display: flex;
-  height: 40px;
-  flex: 0 0 40px;
-  align-items: center;
-  justify-content: space-between;
-  padding: 0 5px;
-}
-.rail-brand {
-  color: var(--signal);
-}
 .rail-list {
   min-height: 0;
   overflow: auto;
@@ -86,10 +75,31 @@ body {
   padding: 0 5px 0 7px;
   gap: 7px;
   border: 0;
-  border-top: 1px solid #ffffff0b;
   background: none;
   color: var(--text);
   transition: background-color 110ms ease;
+}
+.rail-account + .rail-account,
+.rail-list:not(:empty) + .rail-add {
+  border-top: 1px solid #ffffff0b;
+}
+.rail-add {
+  display: grid;
+  flex: 0 0 26px;
+  place-items: center;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  transition: background-color 110ms ease;
+}
+.rail-add:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+.rail-add:focus-visible {
+  outline-offset: -2px;
 }
 .rail-account:hover,
 .rail-account[aria-pressed='true'] {
@@ -289,42 +299,32 @@ p {
   margin: 0;
 }
 
-.toolbar {
+.detail-heading {
   display: flex;
-  flex: 0 0 45px;
+  flex: 0 0 43px;
   align-items: center;
-  justify-content: space-between;
-  padding: 0 11px 0 15px;
-  --wails-draggable: drag;
+  gap: 7px;
+  padding: 0 9px 0 15px;
 }
-.toolbar h1 {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 13px;
+.detail-heading h1 {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 14px;
   letter-spacing: -0.025em;
   font-weight: 720;
 }
-.brand-suffix {
-  color: var(--muted);
-  font-weight: 500;
-  margin-inline-start: -3px;
-}
-.brand-mark {
-  width: 24px;
-  height: 24px;
-  display: grid;
-  place-items: center;
-  margin-inline-end: 1px;
-  border: 1px solid #59716a;
-  border-radius: 7px;
-  background: #293e36;
-  color: #b6e3cf;
-}
-.toolbar-actions {
+.detail-actions {
   display: flex;
+  flex: 0 0 auto;
   align-items: center;
-  gap: 2px;
+  margin-inline-start: auto;
+}
+.detail-actions .snapshot-time {
+  margin-inline-end: 3px;
+}
+.detail-actions .icon-button {
+  width: 25px;
 }
 .icon-button {
   display: grid;
@@ -348,7 +348,7 @@ main {
   overscroll-behavior: contain;
 }
 .hud-body {
-  padding: 6px 15px 8px;
+  padding: 0 15px 8px;
 }
 .section-heading {
   display: flex;
@@ -360,10 +360,6 @@ main {
   font-size: 11px;
   font-weight: 660;
 }
-.quota-heading .icon-button {
-  margin-inline-end: -5px;
-  margin-inline-start: auto;
-}
 .plan {
   padding: 0 5px;
   border-radius: 4px;
@@ -373,12 +369,8 @@ main {
   text-transform: capitalize;
 }
 .snapshot-time {
-  margin-inline-start: auto;
   color: var(--muted);
   font-size: 10px;
-}
-.quota-heading .snapshot-time + .icon-button {
-  margin-inline-start: -2px;
 }
 .quota-grid {
   display: grid;

@@ -4,7 +4,8 @@ The account rail sits at the left edge of the primary screen. Hover an account
 to preview cached quotas and reset times. Click to pin its details, or press
 Escape to collapse them. Refresh updates the selected account; Switch opens a
 confirmation and may ask you to quit Codex. The menu bar or tray icon toggles
-the rail. Right-click it for the native menu, including cached quota and Quit.
+the rail. Right-click it for the native menu, including Refresh all accounts,
+cached quota, and Quit.
 
 The app reads the CLI's vault and usage cache. Existing users can open the app
 directly. To get started with a new vault, add an account through the official
@@ -36,6 +37,9 @@ node package.mjs
 or `bin/Codex Switch.exe`. `package.mjs` archives the app with its dependency
 license notices. The separate desktop Go module keeps Wails dependencies
 outside the CLI dependency graph.
+
+The macOS build enables Wails' `private_mac_apis` tag so the desktop can show
+through the gaps around the rail and its panels.
 
 For frontend development with synthetic data, start `npm --prefix frontend run
 dev` and visit `/?preview`. This preview is excluded from the native app's

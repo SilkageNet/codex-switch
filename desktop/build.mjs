@@ -12,6 +12,8 @@ const version = process.env.CODEX_SWITCH_APP_VERSION || pkg.version
 if (!/^\d+\.\d+\.\d+(?:-[a-z\d.-]+)?$/i.test(version)) throw new Error('Invalid app version')
 const mac = process.platform === 'darwin'
 const windows = process.platform === 'win32'
+// On macOS Wails opts in to WKWebView transparency through this build tag.
+const buildTags = mac ? 'production,private_mac_apis' : 'production'
 const env = { ...process.env }
 if (mac)
   Object.assign(env, {
@@ -84,7 +86,7 @@ if (windows) {
 run('go', [
   'build',
   '-tags',
-  'production',
+  buildTags,
   '-trimpath',
   '-ldflags',
   `${windows ? '-H windowsgui ' : ''}-X main.version=${version}`,

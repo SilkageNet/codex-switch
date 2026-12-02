@@ -1,10 +1,10 @@
-import { useEffect, useRef, useReducer, useState, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useEffectEvent, useRef, useReducer, useState, type FormEvent, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
-import { AlertCircle, ArrowLeftRight, Plus, RefreshCw, Settings2, Terminal, X } from 'lucide-react'
+import { AlertCircle, ArrowLeftRight, LoaderCircle, RefreshCw, Settings2, X } from 'lucide-react'
 import { Events } from '@wailsio/runtime'
 import { DesktopService } from '../bindings/github.com/SilkageNet/codex-switch/desktop'
-import { t } from './format'
-import { type Board } from './usage'
+import { age, t } from './format'
+import { parseDate, type Board } from './usage'
 import { UsageHUD } from './UsageHUD'
 import { AccountRail, QuotaPreview } from './AccountRail'
 import { collapsed, closingDuration, hoverDelay, hudMode, leaveDelay, updateHUD } from './hudState'
@@ -107,7 +107,10 @@ function App() {
       const result = await backend.Dashboard()
       if (request === read.current) commit(result)
     } catch (error) {
-      if (report && request === read.current) setMessage(errorText(error))
+      if (report && request === read.current) {
+        setMessage(errorText(error))
+        if (!boardRef.current) dispatchHUD({ type: 'select', id: null })
+      }
     }
   }
   function open(next: Sheet) {
@@ -115,12 +118,22 @@ function App() {
     setDialogError('')
     setSheet(next)
   }
+  const refreshFromTray = useEffectEvent(() => {
+    if (op.current) return
+    if (mode !== 'pinned') dispatchHUD({ type: 'select', id: null })
+    void refresh()
+  })
   useEffect(() => {
     if (isPreview) return
-    return Events.On('account-selected', (event) => {
+    const disposeSelection = Events.On('account-selected', (event) => {
       const account = boardRef.current?.accounts.find((item) => item.id === event.data)
       if (account && !op.current) dispatchHUD({ type: 'select', id: account.id })
     })
+    const disposeRefresh = Events.On('refresh-all-requested', () => refreshFromTray())
+    return () => {
+      disposeSelection()
+      disposeRefresh()
+    }
   }, [])
   useEffect(() => {
     const delay =
@@ -200,7 +213,7 @@ function App() {
   const target = board?.accounts.find((account) => account.id === sheet?.id)
   const unmanaged = board?.liveState === 'unmanaged'
   const ambiguous = board?.liveState === 'ambiguous'
-  const refreshing = busy === 'refresh'
+  const snapshot = parseDate(viewed?.usage?.fetchedAt)
 
   async function submitSwitch(requestQuit: boolean) {
     if (!target) return
@@ -266,7 +279,6 @@ function App() {
         unhover={(id) => dispatchHUD({ type: 'unhover', id })}
         select={(id) => dispatchHUD({ type: 'select', id, toggle: true })}
         add={openAdd}
-        open={() => dispatchHUD({ type: 'select', id: viewed?.id ?? null, toggle: true })}
       />
       {mode === 'preview' && viewed && (
         <div
@@ -279,23 +291,26 @@ function App() {
       )}
       {mode === 'pinned' && (
         <div className={`hud-panel detail-panel${hud.phase === 'closing' ? ' panel-closing' : ''}`}>
-          <div className="toolbar">
-            <h1>
-              <span className="brand-mark" aria-hidden>
-                <Terminal size={15} />
-              </span>
-              {viewed?.alias ?? 'Codex Switch'}
-            </h1>
-            <div className="toolbar-actions">
-              <button
-                className="icon-button"
-                title={t('Refresh all', '全部刷新')}
-                aria-label={t('Refresh all', '全部刷新')}
-                disabled={!!busy || !board?.accounts.length}
-                onClick={() => void refresh()}
-              >
-                <RefreshCw size={17} className={refreshing ? 'spin' : ''} />
-              </button>
+          <header className="detail-heading">
+            <h1 title={viewed?.alias}>{viewed?.alias ?? t('Accounts', '账号')}</h1>
+            {viewed?.usage?.planType && <span className="plan">{viewed.usage.planType}</span>}
+            <div className="detail-actions">
+              {snapshot && (
+                <time className="snapshot-time" title={snapshot.toLocaleString()} dateTime={snapshot.toISOString()}>
+                  {age(snapshot, now)}
+                </time>
+              )}
+              {viewed && (
+                <button
+                  className="icon-button"
+                  title={t('Refresh account', '刷新此账号')}
+                  aria-label={t(`Refresh ${viewed.alias}`, `刷新 ${viewed.alias}`)}
+                  disabled={!!busy}
+                  onClick={() => void refresh(viewed.id)}
+                >
+                  <RefreshCw size={14} className={busy === viewed.id || busy === 'refresh' ? 'spin' : ''} />
+                </button>
+              )}
               <button
                 className="icon-button"
                 title={t('Collapse', '收起详情')}
@@ -305,7 +320,7 @@ function App() {
                 <X size={16} />
               </button>
             </div>
-          </div>
+          </header>
           <main>
             {message && (
               <div className="notification warning" role="alert">
@@ -333,7 +348,7 @@ function App() {
                     {t('Retry', '重试')}
                   </button>
                 ) : (
-                  <RefreshCw className="spin" size={18} role="status" aria-label={t('Loading', '正在读取')} />
+                  <LoaderCircle className="spin" size={18} role="status" aria-label={t('Loading', '正在读取')} />
                 )}
               </div>
             )}
@@ -378,17 +393,11 @@ function App() {
                     busy={busy}
                     canSwitch={!ambiguous}
                     canReconnect={!!board.codexBinary && !busy}
-                    refresh={(id) => void refresh(id)}
                     switchTo={(id) => open({ kind: 'switch', id })}
                     reconnect={(id) => open({ kind: 'reconnect', id })}
                   />
                 ) : (
-                  <div className="empty">
-                    <button className="button" onClick={() => open({ kind: unmanaged ? 'import' : 'add' })}>
-                      <Plus size={16} />
-                      {unmanaged ? t('Import login', '导入登录') : t('Add account', '添加账号')}
-                    </button>
-                  </div>
+                  <div className="empty">{t('No accounts', '暂无账号')}</div>
                 )}
                 {board.executableError && <p className="footer-note">{board.executableError}</p>}
               </>

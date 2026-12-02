@@ -23,7 +23,10 @@ var assets embed.FS
 
 var version = "dev"
 
-func init() { application.RegisterEvent[string]("account-selected") }
+func init() {
+	application.RegisterEvent[string]("account-selected")
+	application.RegisterEvent[application.Void]("refresh-all-requested")
+}
 
 type DesktopService struct {
 	options    core.Options
@@ -119,12 +122,17 @@ func main() {
 		Mac: application.MacOptions{ApplicationShouldTerminateAfterLastWindowClosed: false},
 	})
 	w := app.Window.NewWithOptions(application.WebviewWindowOptions{
-		Name: "main", Title: "Codex Switch", URL: "/", Width: 124, Height: 76,
+		Name: "main", Title: "Codex Switch", URL: "/", Width: 124, Height: 28,
 		Frameless: true, AlwaysOnTop: true, DisableResize: true,
 		BackgroundType: application.BackgroundTypeTransparent,
+		Mac: application.MacWindow{
+			Backdrop:      application.MacBackdropTransparent,
+			CornerType:    application.MacWindowCornerTypeSquare,
+			DisableShadow: true,
+		},
 	})
 	setFrame := func(mode string, accountCount int) {
-		width, height := 124, 42+34*min(6, max(1, accountCount))
+		width, height := 124, 28+34*min(6, max(0, accountCount))
 		switch mode {
 		case "preview":
 			width, height = 356, max(height, 124)
@@ -175,6 +183,10 @@ func main() {
 		tooltip := "Codex Switch"
 		menu.Add("Open Codex Switch").OnClick(func(*application.Context) { show() })
 		if len(view.Accounts) > 0 {
+			menu.Add("Refresh all accounts").OnClick(func(*application.Context) {
+				show()
+				w.EmitEvent("refresh-all-requested")
+			})
 			menu.AddSeparator()
 		}
 		for _, account := range view.Accounts {
