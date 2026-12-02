@@ -44,3 +44,7 @@ export function Refresh(id: string): $CancellablePromise<app$0.Dashboard> {
 export function Switch(id: string, requestQuit: boolean): $CancellablePromise<app$0.DesktopSwitch> {
     return $Call.ByID(3088536049, id, requestQuit);
 }
+
+export function TrayAnchor(): $CancellablePromise<number> {
+    return $Call.ByID(149660396);
+}

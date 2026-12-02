@@ -7,6 +7,6 @@ import (
 
 type trayController struct {
 	start    func()
-	position func(*application.WebviewWindow)
+	position func(*application.WebviewWindow) int
 	update   func(core.DesktopTrayStatus)
 }

@@ -1,8 +1,10 @@
 import {
   useEffect,
   useEffectEvent,
+  useLayoutEffect,
   useRef,
   useState,
+  type CSSProperties,
   type FormEvent,
   type ReactNode,
 } from 'react'
@@ -10,7 +12,6 @@ import { createRoot } from 'react-dom/client'
 import {
   AlertCircle,
   ArrowLeftRight,
-  Clock3,
   KeyRound,
   LoaderCircle,
   RefreshCw,
@@ -21,7 +22,7 @@ import { Events } from '@wailsio/runtime'
 import { DesktopService } from '../bindings/github.com/SilkageNet/codex-switch/desktop'
 import { age, setLanguage, t } from './format'
 import { parseDate, type Board } from './usage'
-import { UsageHUD } from './UsageHUD'
+import { UsageHUD, type TokenRange } from './UsageHUD'
 import { Overview } from './Overview'
 import { AccountRail } from './AccountRail'
 import { AccountForm } from './AccountForm'
@@ -113,7 +114,11 @@ function App() {
   const [sheet, setSheet] = useState<Sheet | null>(null)
   const [page, setPage] = useState<Page>({ kind: 'current' })
   const [openings, setOpenings] = useState(0)
+  const [trayAnchor, setTrayAnchor] = useState(isPreview ? 117 : 0)
+  const [tokenDays, setTokenDays] = useState<TokenRange['days']>(14)
+  const tokenRange: TokenRange = { days: tokenDays, setDays: setTokenDays }
   const [hovered, setHovered] = useState<string>()
+  const panel = useRef<HTMLDivElement>(null)
   const hoverTimer = useRef<number | undefined>(undefined)
   const [preferences, setPreferences] = useState(initialPreferences)
   const [language, updateLanguage] = useState(initialLanguage)
@@ -133,6 +138,10 @@ function App() {
     (page.kind === 'overview' || (page.kind === 'current' && !board?.accounts.some((account) => account.active)))
   const showAccountDetails = !showSettings && !showAccountForm && !showOverview
   const sheetLocked = sheetOpen && (busy === 'switch' || busy === 'login' || busy === 'setup')
+
+  useLayoutEffect(() => {
+    panel.current?.focus({ preventScroll: true })
+  }, [openings])
 
   useEffect(() => {
     if (sheetOpen) return
@@ -222,7 +231,8 @@ function App() {
     else navigate({ kind: 'current' })
   }
 
-  const resetOnOpen = useEffectEvent(() => {
+  const resetOnOpen = useEffectEvent((anchor: number) => {
+    setTrayAnchor(anchor)
     if (!sheetLocked) {
       navigate({ kind: 'current' })
       setOpenings((count) => count + 1)
@@ -231,11 +241,21 @@ function App() {
   })
 
   useEffect(() => {
-    const disposeOpened = Events.On('tray-opened', () => resetOnOpen())
+    let awaitingAnchor = !isPreview
+    const disposeOpened = Events.On('tray-opened', (event) => {
+      awaitingAnchor = false
+      resetOnOpen(event.data)
+    })
+    if (!isPreview) {
+      void DesktopService.TrayAnchor().then((anchor) => {
+        if (awaitingAnchor) setTrayAnchor(anchor)
+      }).catch(() => {})
+    }
     const disposeBackground = Events.On('usage-updated', () => {
       if (!op.current) void load()
     })
     return () => {
+      awaitingAnchor = false
       disposeOpened()
       disposeBackground()
       window.clearTimeout(hoverTimer.current)
@@ -301,6 +321,7 @@ function App() {
   const unmanaged = board?.liveState === 'unmanaged'
   const ambiguous = board?.liveState === 'ambiguous'
   const snapshot = parseDate(viewed?.usage?.fetchedAt)
+  const updated = snapshot ? t(`Updated ${age(snapshot, now)}`, `更新于${age(snapshot, now)}`) : undefined
 
   async function submitSwitch(requestQuit: boolean) {
     if (!target) return
@@ -356,339 +377,320 @@ function App() {
   }
 
   return (
-    <div className="hud-shell" onPointerLeave={clearHover}>
-      <AccountRail
-        accounts={accounts}
-        disabled={sheetLocked}
-        selected={viewed?.id}
-        scrollTo={selected?.id}
-        openings={openings}
-        hover={previewAccount}
-        unhover={cancelHover}
-        resetHover={clearHover}
-        select={(id) => navigate({ kind: 'account', id })}
-        overview={() => navigate({ kind: 'overview' })}
-        showOverview={showOverview}
-        add={() => showAccountForm ? closeSheet() : open({ kind: 'add' })}
-        addOpen={showAccountForm}
-        settingsOpen={showSettings}
-        settings={() => navigate({ kind: showSettings ? 'current' : 'settings' })}
-      />
-      <div className="detail-panel">
-        <header className="detail-heading">
-          <h1 title={showAccountDetails ? viewed?.alias : undefined}>
-            {showAccountForm
-              ? t('Add account', '添加账号')
-              : showSettings
-                ? t('Settings', '设置')
-                : (viewed?.alias ?? t('Overview', '总览'))}
-          </h1>
-          {showAccountDetails && viewed?.usage?.planType && (
-            <span className="plan">{viewed.usage.planType}</span>
-          )}
-          <div className="detail-actions">
-            {showOverview && accounts.length > 0 && (
-              <button className="icon-button" title={t('Refresh all accounts', '刷新所有账号')}
-                aria-label={t('Refresh all accounts', '刷新所有账号')} disabled={!!busy} onClick={() => void refresh()}>
-                <RefreshCw size={14} className={busy === 'refresh' ? 'spin' : ''} />
-              </button>
+    <div className="tray-popover" data-anchored={trayAnchor > 0}
+      style={{ '--tray-anchor': `${trayAnchor}px` } as CSSProperties}>
+      {trayAnchor > 0 && (
+        <span className="tray-pointer" data-over-rail={trayAnchor < 54} aria-hidden />
+      )}
+      <div className="hud-shell" ref={panel} tabIndex={-1} onPointerLeave={clearHover}>
+        <AccountRail
+          accounts={accounts}
+          disabled={sheetLocked}
+          selected={viewed?.id}
+          scrollTo={selected?.id}
+          openings={openings}
+          hover={previewAccount}
+          unhover={cancelHover}
+          resetHover={clearHover}
+          select={(id) => navigate({ kind: 'account', id })}
+          overview={() => navigate({ kind: 'overview' })}
+          showOverview={showOverview}
+          add={() => showAccountForm ? closeSheet() : open({ kind: 'add' })}
+          addOpen={showAccountForm}
+          settingsOpen={showSettings}
+          settings={() => navigate({ kind: showSettings ? 'current' : 'settings' })}
+        />
+        <div className="detail-panel">
+          <header className="detail-heading">
+            <h1 title={viewed && [viewed.alias, updated].filter(Boolean).join(' · ')}>
+              {showAccountForm
+                ? t('Add account', '添加账号')
+                : showSettings
+                  ? t('Settings', '设置')
+                  : (viewed?.alias ?? t('Overview', '总览'))}
+            </h1>
+            {showAccountDetails && viewed?.usage?.planType && (
+              <span className="plan">{viewed.usage.planType}</span>
             )}
-            {showAccountDetails && snapshot && (
-              <time
-                className="snapshot-time"
-                title={t(`Updated ${age(snapshot, now)}`, `更新于${age(snapshot, now)}`)}
-                dateTime={snapshot.toISOString()}
-                aria-label={t(`Updated ${age(snapshot, now)}`, `更新于${age(snapshot, now)}`)}
-              >
-                <Clock3 size={12} aria-hidden />
-              </time>
-            )}
-            {showAccountDetails && viewed && (
-              <button
-                className="icon-button"
-                title={t('Refresh account', '刷新此账号')}
-                aria-label={t(`Refresh ${viewed.alias}`, `刷新 ${viewed.alias}`)}
-                disabled={!!busy}
-                onClick={() => {
-                  navigate({ kind: 'account', id: viewed.id })
-                  void refresh(viewed.id)
-                }}
-              >
-                <RefreshCw size={14} className={busy === viewed.id || busy === 'refresh' ? 'spin' : ''} />
-              </button>
-            )}
-            {showAccountDetails && viewed && (
-              <button
-                className="icon-button"
-                title={t('Reconnect', '重新授权')}
-                aria-label={t('Reconnect', '重新授权')}
-                aria-expanded={sheet?.kind === 'reconnect'}
-                disabled={!board?.codexBinary || !!busy}
-                onClick={() =>
-                  sheet?.kind === 'reconnect' ? closeSheet() : open({ kind: 'reconnect', id: viewed.id })
-                }
-              >
-                <KeyRound size={15} />
-              </button>
-            )}
-            {showAccountDetails && viewed && !viewed.active && (
-              <button
-                className="icon-button"
-                title={t('Switch account', '切换账号')}
-                aria-label={t(`Switch to ${viewed.alias}`, `切换到 ${viewed.alias}`)}
-                aria-expanded={sheet?.kind === 'switch'}
-                disabled={!!busy || ambiguous}
-                onClick={() =>
-                  sheet?.kind === 'switch' ? closeSheet() : open({ kind: 'switch', id: viewed.id })
-                }
-              >
-                <ArrowLeftRight size={15} />
-              </button>
-            )}
-            <button
-              className="icon-button"
-              title={t('Close', '关闭')}
-              aria-label={t('Close', '关闭')}
-              disabled={sheetLocked}
-              onClick={() => {
-                if (showAccountForm) closeSheet()
-                else {
-                  closeSheet(false)
-                  dismissPanel()
-                }
-              }}
-            >
-              <X size={16} />
-            </button>
-          </div>
-        </header>
-        {sheet && !showAccountForm && (
-          <InlineAction
-            key={sheet.kind}
-            locked={sheetLocked}
-            onClose={() => closeSheet()}
-            title={
-              sheet.kind === 'switch' && target
-                ? t(`Switch to ${target.alias}?`, `切换到 ${target.alias}？`)
-                : sheet.kind === 'reconnect'
-                  ? t('Reconnect account', '重新授权')
-                  : t('Enable account switching', '启用账号切换')
-            }
-          >
-            {actionError && (
-              <div className="notification warning" role="alert">
-                <AlertCircle size={17} />
-                <span>{actionError}</span>
-              </div>
-            )}
-            {sheet.kind === 'switch' && target && (
-              <>
-                {(sheet.needsExit || board?.canOpenCodex) && (
-                  <p>
-                    {sheet.needsExit
-                      ? t('Save your work and quit Codex.', '请保存工作并退出 Codex。')
-                      : t('Codex may reopen.', 'Codex 可能会重启。')}
-                  </p>
-                )}
-                <div className="action-buttons">
-                  <button className="button quiet" disabled={!!busy} onClick={() => closeSheet()}>
-                    {t('Cancel', '取消')}
-                  </button>
-                  {sheet.needsExit && board?.canRequestQuit && board.canOpenCodex && (
-                    <button className="button" disabled={!!busy} onClick={() => void submitSwitch(false)}>
-                      {t('I’ve quit Codex', '我已退出 Codex')}
-                    </button>
-                  )}
-                  <button
-                    className="button primary"
-                    disabled={!!busy}
-                    onClick={() => void submitSwitch(!!board?.canRequestQuit && !!board?.canOpenCodex)}
-                  >
-                    {busy ? <RefreshCw size={16} className="spin" /> : <ArrowLeftRight size={16} />}
-                    {busy
-                      ? t('Switching…', '正在切换…')
-                      : sheet.needsExit && board?.canRequestQuit && board.canOpenCodex
-                        ? t('Quit & switch', '退出并切换')
-                        : sheet.needsExit
-                          ? t('Retry switch', '重试切换')
-                          : t('Confirm switch', '确认切换')}
-                  </button>
-                </div>
-              </>
-            )}
-            {sheet.kind === 'setup' && (
-              <>
-                <p>
-                  {t(
-                    'Use file-based Codex sign-in for account switching. Quit Codex first.',
-                    '切换账号需启用文件凭据存储。请先退出 Codex。',
-                  )}
-                </p>
-                <div className="action-buttons">
-                  <button
-                    className="button primary"
-                    disabled={!!busy}
-                    onClick={() =>
-                      void action(
-                        'setup',
-                        async () => {
-                          await backend.EnableSwitching()
-                          await load(true)
-                          closeSheet()
-                        },
-                        true,
-                      )
-                    }
-                  >
-                    <Settings2 size={16} />
-                    {t('Enable switching', '启用切换')}
-                  </button>
-                </div>
-              </>
-            )}
-            {sheet.kind === 'reconnect' && (
-              <form onSubmit={submitAccount}>
-                <p>
-                  {t(
-                    `Sign in to ${target?.email || target?.alias || 'this account'} in your browser.`,
-                    `请在浏览器登录 ${target?.email || target?.alias || '该账号'}。`,
-                  )}
-                </p>
-                {busy === 'login' && (
-                  <p role="status">
-                    {t('Waiting for you to finish in your browser…', '等待你在浏览器完成授权…')}
-                  </p>
-                )}
-                {board?.executableError && <p className="detail-error">{board.executableError}</p>}
-                <div className="action-buttons">
-                  {busy === 'login' && (
-                    <button
-                      type="button"
-                      className="button quiet"
-                      onClick={() => login.current?.cancel?.()}
-                    >
-                      {t('Cancel login', '取消登录')}
-                    </button>
-                  )}
-                  <button
-                    className="button primary"
-                    disabled={!!busy || !!board?.executableError}
-                    type="submit"
-                  >
-                    {busy && <RefreshCw size={16} className="spin" />}
-                    {t('Continue in browser', '在浏览器继续')}
-                  </button>
-                </div>
-              </form>
-            )}
-          </InlineAction>
-        )}
-        {showAccountForm ? (
-          <AccountForm
-            importing={sheet.kind === 'import'}
-            alias={alias}
-            busy={!!busy}
-            submitting={busy === 'login'}
-            error={actionError || (sheet.kind === 'add' ? board?.executableError : undefined)}
-            signInBlocked={sheet.kind === 'add' && !!board?.executableError}
-            choose={(importing) => {
-              if (importing === (sheet.kind === 'import')) return
-              setSheet({ kind: importing ? 'import' : 'add' })
-              setActionError('')
-            }}
-            changeAlias={setAlias}
-            submit={submitAccount}
-            cancelLogin={() => login.current?.cancel?.()}
-          />
-        ) : showSettings ? (
-          <PreferencesPanel
-            value={preferences}
-            change={changePreferences}
-            busy={!!busy}
-            quit={() => {
-              if (!isPreview) void DesktopService.QuitApp()
-            }}
-          />
-        ) : (
-          <main>
-            {message && (
-              <div className="notification warning" role="alert">
-                <AlertCircle size={16} />
-                <span>{message}</span>
+            <div className="detail-actions">
+              {showOverview && accounts.length > 0 && (
+                <button className="icon-button" title={t('Refresh all accounts', '刷新所有账号')}
+                  aria-label={t('Refresh all accounts', '刷新所有账号')} disabled={!!busy} onClick={() => void refresh()}>
+                  <RefreshCw size={14} className={busy === 'refresh' ? 'spin' : ''} />
+                </button>
+              )}
+              {showAccountDetails && viewed && (
                 <button
                   className="icon-button"
-                  aria-label={t('Dismiss', '关闭提示')}
-                  onClick={() => setMessage(null)}
+                  title={[t('Refresh account', '刷新此账号'), updated].filter(Boolean).join(' · ')}
+                  aria-label={t(`Refresh ${viewed.alias}`, `刷新 ${viewed.alias}`)}
+                  disabled={!!busy}
+                  onClick={() => {
+                    navigate({ kind: 'account', id: viewed.id })
+                    void refresh(viewed.id)
+                  }}
                 >
-                  <X size={15} />
+                  <RefreshCw size={14} className={busy === viewed.id || busy === 'refresh' ? 'spin' : ''} />
                 </button>
-              </div>
-            )}
-            {!board && (
-              <div className="empty">
-                {message ? (
-                  <button
-                    className="button"
-                    onClick={() => {
-                      setMessage(null)
-                      void load(true)
-                    }}
-                  >
-                    {t('Retry', '重试')}
-                  </button>
-                ) : (
-                  <LoaderCircle
-                    className="spin"
-                    size={18}
-                    role="status"
-                    aria-label={t('Loading', '正在读取')}
-                  />
-                )}
-              </div>
-            )}
-            {board && (
-              <>
-                {(unmanaged || ambiguous || !board.canSwitch || board.cacheError) && (
-                  <div className="notification warning" role="status">
-                    <AlertCircle size={16} />
-                    <span>
-                      {board.cacheError ||
-                        (unmanaged
-                          ? board.liveEmail || t('Unsaved Codex login', '当前登录未保存')
-                          : ambiguous
-                            ? t('Current login matches multiple accounts.', '当前登录匹配多个账号。')
-                            : t('Switching needs setup.', '切换需初始化。'))}
-                    </span>
-                    {unmanaged && (
-                      <button
-                        className="text-button"
-                        disabled={!!busy}
-                        onClick={() => open({ kind: 'import' })}
-                      >
-                        {t('Import', '导入')}
+              )}
+              {showAccountDetails && viewed && (
+                <button
+                  className="icon-button"
+                  title={t('Reconnect', '重新授权')}
+                  aria-label={t('Reconnect', '重新授权')}
+                  aria-expanded={sheet?.kind === 'reconnect'}
+                  disabled={!board?.codexBinary || !!busy}
+                  onClick={() =>
+                    sheet?.kind === 'reconnect' ? closeSheet() : open({ kind: 'reconnect', id: viewed.id })
+                  }
+                >
+                  <KeyRound size={15} />
+                </button>
+              )}
+              {showAccountDetails && viewed && !viewed.active && (
+                <button
+                  className="icon-button"
+                  title={t('Switch account', '切换账号')}
+                  aria-label={t(`Switch to ${viewed.alias}`, `切换到 ${viewed.alias}`)}
+                  aria-expanded={sheet?.kind === 'switch'}
+                  disabled={!!busy || ambiguous}
+                  onClick={() =>
+                    sheet?.kind === 'switch' ? closeSheet() : open({ kind: 'switch', id: viewed.id })
+                  }
+                >
+                  <ArrowLeftRight size={15} />
+                </button>
+              )}
+            </div>
+          </header>
+          {sheet && !showAccountForm && (
+            <InlineAction
+              key={sheet.kind}
+              locked={sheetLocked}
+              onClose={() => closeSheet()}
+              title={
+                sheet.kind === 'switch' && target
+                  ? t(`Switch to ${target.alias}?`, `切换到 ${target.alias}？`)
+                  : sheet.kind === 'reconnect'
+                    ? t('Reconnect account', '重新授权')
+                    : t('Enable account switching', '启用账号切换')
+              }
+            >
+              {actionError && (
+                <div className="notification warning" role="alert">
+                  <AlertCircle size={17} />
+                  <span>{actionError}</span>
+                </div>
+              )}
+              {sheet.kind === 'switch' && target && (
+                <>
+                  {(sheet.needsExit || board?.canOpenCodex) && (
+                    <p>
+                      {sheet.needsExit
+                        ? t('Save your work and quit Codex.', '请保存工作并退出 Codex。')
+                        : t('Codex may reopen.', 'Codex 可能会重启。')}
+                    </p>
+                  )}
+                  <div className="action-buttons">
+                    <button className="button quiet" disabled={!!busy} onClick={() => closeSheet()}>
+                      {t('Cancel', '取消')}
+                    </button>
+                    {sheet.needsExit && board?.canRequestQuit && board.canOpenCodex && (
+                      <button className="button" disabled={!!busy} onClick={() => void submitSwitch(false)}>
+                        {t('I’ve quit Codex', '我已退出 Codex')}
                       </button>
                     )}
-                    {!unmanaged && !board.canSwitch && (
-                      <button
-                        className="text-button"
-                        disabled={!!busy}
-                        onClick={() => open({ kind: 'setup' })}
-                      >
-                        {t('Set up', '设置')}
-                      </button>
-                    )}
+                    <button
+                      className="button primary"
+                      disabled={!!busy}
+                      onClick={() => void submitSwitch(!!board?.canRequestQuit && !!board?.canOpenCodex)}
+                    >
+                      {busy ? <RefreshCw size={16} className="spin" /> : <ArrowLeftRight size={16} />}
+                      {busy
+                        ? t('Switching…', '正在切换…')
+                        : sheet.needsExit && board?.canRequestQuit && board.canOpenCodex
+                          ? t('Quit & switch', '退出并切换')
+                          : sheet.needsExit
+                            ? t('Retry switch', '重试切换')
+                            : t('Confirm switch', '确认切换')}
+                    </button>
                   </div>
-                )}
-                {viewed ? (
-                  <UsageHUD key={viewed.id} account={viewed} now={now} />
-                ) : (
-                  <Overview accounts={accounts} now={now} select={(id) => navigate({ kind: 'account', id })} />
-                )}
-                {board.executableError && <p className="footer-note">{board.executableError}</p>}
-              </>
-            )}
-          </main>
-        )}
+                </>
+              )}
+              {sheet.kind === 'setup' && (
+                <>
+                  <p>
+                    {t(
+                      'Use file-based Codex sign-in for account switching. Quit Codex first.',
+                      '切换账号需启用文件凭据存储。请先退出 Codex。',
+                    )}
+                  </p>
+                  <div className="action-buttons">
+                    <button
+                      className="button primary"
+                      disabled={!!busy}
+                      onClick={() =>
+                        void action(
+                          'setup',
+                          async () => {
+                            await backend.EnableSwitching()
+                            await load(true)
+                            closeSheet()
+                          },
+                          true,
+                        )
+                      }
+                    >
+                      <Settings2 size={16} />
+                      {t('Enable switching', '启用切换')}
+                    </button>
+                  </div>
+                </>
+              )}
+              {sheet.kind === 'reconnect' && (
+                <form onSubmit={submitAccount}>
+                  <p>
+                    {t(
+                      `Sign in to ${target?.email || target?.alias || 'this account'} in your browser.`,
+                      `请在浏览器登录 ${target?.email || target?.alias || '该账号'}。`,
+                    )}
+                  </p>
+                  {busy === 'login' && (
+                    <p role="status">
+                      {t('Waiting for you to finish in your browser…', '等待你在浏览器完成授权…')}
+                    </p>
+                  )}
+                  {board?.executableError && <p className="detail-error">{board.executableError}</p>}
+                  <div className="action-buttons">
+                    {busy === 'login' && (
+                      <button
+                        type="button"
+                        className="button quiet"
+                        onClick={() => login.current?.cancel?.()}
+                      >
+                        {t('Cancel login', '取消登录')}
+                      </button>
+                    )}
+                    <button
+                      className="button primary"
+                      disabled={!!busy || !!board?.executableError}
+                      type="submit"
+                    >
+                      {busy && <RefreshCw size={16} className="spin" />}
+                      {t('Continue in browser', '在浏览器继续')}
+                    </button>
+                  </div>
+                </form>
+              )}
+            </InlineAction>
+          )}
+          {showAccountForm ? (
+            <AccountForm
+              importing={sheet.kind === 'import'}
+              alias={alias}
+              busy={!!busy}
+              submitting={busy === 'login'}
+              error={actionError || (sheet.kind === 'add' ? board?.executableError : undefined)}
+              signInBlocked={sheet.kind === 'add' && !!board?.executableError}
+              choose={(importing) => {
+                if (importing === (sheet.kind === 'import')) return
+                setSheet({ kind: importing ? 'import' : 'add' })
+                setActionError('')
+              }}
+              changeAlias={setAlias}
+              submit={submitAccount}
+              cancelLogin={() => login.current?.cancel?.()}
+            />
+          ) : showSettings ? (
+            <PreferencesPanel
+              value={preferences}
+              change={changePreferences}
+              busy={!!busy}
+              quit={() => {
+                if (!isPreview) void DesktopService.QuitApp()
+              }}
+            />
+          ) : (
+            <main>
+              {message && (
+                <div className="notification warning" role="alert">
+                  <AlertCircle size={16} />
+                  <span>{message}</span>
+                  <button
+                    className="icon-button"
+                    aria-label={t('Dismiss', '关闭提示')}
+                    onClick={() => setMessage(null)}
+                  >
+                    <X size={15} />
+                  </button>
+                </div>
+              )}
+              {!board && (
+                <div className="empty">
+                  {message ? (
+                    <button
+                      className="button"
+                      onClick={() => {
+                        setMessage(null)
+                        void load(true)
+                      }}
+                    >
+                      {t('Retry', '重试')}
+                    </button>
+                  ) : (
+                    <LoaderCircle
+                      className="spin"
+                      size={18}
+                      role="status"
+                      aria-label={t('Loading', '正在读取')}
+                    />
+                  )}
+                </div>
+              )}
+              {board && (
+                <>
+                  {(unmanaged || ambiguous || !board.canSwitch || board.cacheError) && (
+                    <div className="notification warning" role="status">
+                      <AlertCircle size={16} />
+                      <span>
+                        {board.cacheError ||
+                          (unmanaged
+                            ? board.liveEmail || t('Unsaved Codex login', '当前登录未保存')
+                            : ambiguous
+                              ? t('Current login matches multiple accounts.', '当前登录匹配多个账号。')
+                              : t('Switching needs setup.', '切换需初始化。'))}
+                      </span>
+                      {unmanaged && (
+                        <button
+                          className="text-button"
+                          disabled={!!busy}
+                          onClick={() => open({ kind: 'import' })}
+                        >
+                          {t('Import', '导入')}
+                        </button>
+                      )}
+                      {!unmanaged && !board.canSwitch && (
+                        <button
+                          className="text-button"
+                          disabled={!!busy}
+                          onClick={() => open({ kind: 'setup' })}
+                        >
+                          {t('Set up', '设置')}
+                        </button>
+                      )}
+                    </div>
+                  )}
+                  {viewed ? (
+                    <UsageHUD key={viewed.id} account={viewed} now={now} range={tokenRange} />
+                  ) : (
+                    <Overview accounts={accounts} now={now} range={tokenRange} select={(id) => navigate({ kind: 'account', id })} />
+                  )}
+                  {board.executableError && <p className="footer-note">{board.executableError}</p>}
+                </>
+              )}
+            </main>
+          )}
+        </div>
       </div>
     </div>
   )

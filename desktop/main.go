@@ -24,7 +24,7 @@ var assets embed.FS
 var version = "dev"
 
 func init() {
-	application.RegisterEvent[application.Void]("tray-opened")
+	application.RegisterEvent[int]("tray-opened")
 	application.RegisterEvent[application.Void]("usage-updated")
 }
 
@@ -38,7 +38,10 @@ type DesktopService struct {
 	preferenceSeq int
 	hideWindow    func()
 	quitApp       func()
+	trayAnchor    atomic.Int32
 }
+
+func (service *DesktopService) TrayAnchor() int { return int(service.trayAnchor.Load()) }
 
 func (service *DesktopService) HideHUD() { service.hideWindow() }
 
@@ -159,10 +162,11 @@ func main() {
 	tray := newTray(app, toggle)
 	show = func() {
 		visibilityEpoch.Add(1)
-		tray.position(w)
+		anchor := tray.position(w)
+		service.trayAnchor.Store(int32(anchor))
 		w.Show()
 		w.Focus()
-		w.EmitEvent("tray-opened")
+		w.EmitEvent("tray-opened", anchor)
 	}
 	w.OnWindowEvent(events.Common.WindowLostFocus, func(*application.WindowEvent) {
 		epoch := visibilityEpoch.Load()

@@ -9,7 +9,7 @@ package main
 
 void createStatusItem(const void *bytes, size_t length);
 void setStatusQuota(int remaining, const char *label, const char *tooltip);
-void positionTrayPanel(void *window);
+int positionTrayPanel(void *window);
 */
 import "C"
 
@@ -38,12 +38,14 @@ func newTray(_ *application.App, toggle func()) trayController {
 				C.createStatusItem(unsafe.Pointer(&image[0]), C.size_t(len(image)))
 			})
 		},
-		position: func(window *application.WebviewWindow) {
+		position: func(window *application.WebviewWindow) int {
+			var anchor int
 			application.InvokeSync(func() {
 				if handle := window.NativeWindow(); handle != nil {
-					C.positionTrayPanel(handle)
+					anchor = int(C.positionTrayPanel(handle))
 				}
 			})
+			return anchor
 		},
 		update: func(status core.DesktopTrayStatus) {
 			remaining, label := -1, ""

@@ -71,16 +71,18 @@ void setStatusQuota(int remaining, const char *label, const char *tooltip) {
     button.attributedTitle = title;
 }
 
-void positionTrayPanel(void *handle) {
+int positionTrayPanel(void *handle) {
     NSWindow *panel = (NSWindow *)handle;
     NSStatusBarButton *button = statusItem.button;
     NSScreen *screen = button.window.screen ?: [NSScreen mainScreen];
-    if (!screen) return;
+    if (!screen) return 0;
     NSRect area = screen.visibleFrame;
     NSRect item = [button.window convertRectToScreen:[button convertRect:button.bounds toView:nil]];
     NSRect frame = panel.frame;
     CGFloat center = NSIsEmptyRect(item) ? NSMaxX(area) : NSMidX(item);
     frame.origin.x = MAX(NSMinX(area) + 3, MIN(center - frame.size.width / 2, NSMaxX(area) - frame.size.width - 3));
-    frame.origin.y = MAX(NSMinY(area), NSMaxY(area) - frame.size.height - 4);
+    frame.origin.y = MAX(NSMinY(area), NSMaxY(area) - frame.size.height - 2);
     [panel setFrameOrigin:frame.origin];
+    if (NSIsEmptyRect(item)) return 0;
+    return (int)round(center - frame.origin.x);
 }

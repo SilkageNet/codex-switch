@@ -1,9 +1,9 @@
 import { Avatar } from './AccountRail'
 import { t } from './format'
-import { quotaWindowLabel, TokenActivity } from './UsageHUD'
+import { quotaWindowLabel, TokenActivity, type TokenRange } from './UsageHUD'
 import { combineActivity, lowQuotaThreshold, remaining, tightestQuota, type Account } from './usage'
 
-export function Overview({ accounts, now, select }: { accounts: Account[]; now: number; select: (id: string) => void }) {
+export function Overview({ accounts, now, range, select }: { accounts: Account[]; now: number; range: TokenRange; select: (id: string) => void }) {
   const { lifetime, daily } = combineActivity(accounts)
   if (!accounts.length) return <div className="empty">{t('No accounts', '暂无账号')}</div>
   return (
@@ -27,7 +27,7 @@ export function Overview({ accounts, now, select }: { accounts: Account[]; now: 
           )
         })}
       </div>
-      <TokenActivity tokens={lifetime} daily={daily} end={new Date(now)} />
+      <TokenActivity tokens={lifetime} daily={daily} end={new Date(now)} range={range} />
     </section>
   )
 }

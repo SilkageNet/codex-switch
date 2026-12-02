@@ -1,5 +1,5 @@
-import { useState } from 'react'
-import { AlertCircle, ChevronDown, Clock3, Coins, Ticket } from 'lucide-react'
+import { useState, type CSSProperties } from 'react'
+import { AlertCircle, ChevronDown, Coins, Ticket } from 'lucide-react'
 import { absolute, compact, countdown, duration, full, t } from './format'
 import {
   expires,
@@ -26,18 +26,11 @@ function QuotaReadout({ name, window, now }: { name: string; window: Window; now
   return (
     <div className={`quota-readout${value <= lowQuotaThreshold ? ' low' : ''}`}>
       <div className="readout-header">
-        <span className="quota-name" title={name}>
-          {name}
-        </span>
-        <span className="quota-time" title={reset ? absolute(reset) : undefined}>
-          {reset && <Clock3 aria-hidden size={11} />}
-          {reset ? (reset * 1000 > now ? countdown(reset, now) : t('Due', '待刷新')) : '—'}
-        </span>
+        <strong className="quota-value">
+          {value}<span>%</span>
+        </strong>
+        <span className="quota-name" title={name}>{name}</span>
       </div>
-      <strong className="quota-value">
-        {value}
-        <span>%</span>
-      </strong>
       <span
         className="quota-meter"
         role="meter"
@@ -48,15 +41,25 @@ function QuotaReadout({ name, window, now }: { name: string; window: Window; now
       >
         <span style={{ width: `${value}%` }} />
       </span>
+      {reset && (
+        <div className="quota-reset" title={absolute(reset)}>
+          <span>{t('Reset', '重置')}</span>
+          <time dateTime={new Date(reset * 1000).toISOString()}>
+            {reset * 1000 > now ? countdown(reset, now) : t('Due', '待刷新')}
+          </time>
+        </div>
+      )}
     </div>
   )
 }
 
-export function TokenActivity({ tokens, daily, end }: {
-  tokens?: number | null; daily?: Bucket[] | null; end: Date
+export type TokenRange = { days: 7 | 14; setDays: (days: 7 | 14) => void }
+
+export function TokenActivity({ tokens, daily, end, range }: {
+  tokens?: number | null; daily?: Bucket[] | null; end: Date; range: TokenRange
 }) {
   const [point, setPoint] = useState<number | null>(null)
-  const series = trend(daily, end)
+  const series = trend(daily, end).slice(-range.days)
   const max = Math.max(1, ...series.map((bucket) => bucket.tokens ?? 0))
   const hovered = point == null ? null : series[point]
   const latest = series.reduce((last, bucket, index) => (bucket.tokens == null ? last : index), -1)
@@ -65,12 +68,21 @@ export function TokenActivity({ tokens, daily, end }: {
     <section className="token-activity" aria-label={t('Token usage', 'Token 用量')}>
       <header className="section-heading">
         <h2>{t('Tokens', 'Token')}</h2>
-        {series.length > 0 && <span className="section-context">{t('14d', '14 天')}</span>}
         {tokens != null && (
           <span className="token-total" title={`${t('Lifetime', '累计')} · ${full(tokens)}`}>
             <span>{t('Total', '累计')}</span>
             <strong>{compact(tokens)}</strong>
           </span>
+        )}
+        {series.length > 0 && (
+          <div className="chart-range" role="group" aria-label={t('Chart range', '图表范围')}>
+            {([7, 14] as const).map((days) => (
+              <button key={days} type="button" aria-pressed={range.days === days}
+                onClick={() => { setPoint(null); range.setDays(days) }}>
+                {t(`${days}d`, `${days}天`)}
+              </button>
+            ))}
+          </div>
         )}
       </header>
       {series.length > 0 && (
@@ -81,7 +93,7 @@ export function TokenActivity({ tokens, daily, end }: {
           aria-label={t('Daily tokens in UTC', '每日 Token（UTC）')}
           onPointerLeave={() => setPoint(null)}
           onBlur={() => setPoint(null)}
-          onFocus={() => setPoint(series.length - 1)}
+          style={{ '--chart-days': series.length } as CSSProperties}
           onKeyDown={(event) => {
             if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
               event.preventDefault()
@@ -96,7 +108,7 @@ export function TokenActivity({ tokens, daily, end }: {
             <div
               key={day}
               className={`trend-bin${tokens == null ? ' no-bucket' : ''}${(point ?? latest) === index ? ' featured' : ''}${point === index ? ' highlighted' : ''}`}
-              onPointerEnter={() => setPoint(index)}
+              onPointerMove={() => setPoint(index)}
             >
               <span style={{ height: `${(Math.max(0, tokens ?? 0) / max) * 100}%` }} />
             </div>
@@ -149,7 +161,7 @@ function AccountCredits({ account, now }: { account: Account; now: number }) {
   )
 }
 
-export function UsageHUD({ account, now }: { account: Account; now: number }) {
+export function UsageHUD({ account, now, range }: { account: Account; now: number; range: TokenRange }) {
   const usage = account.usage
   const primary = primaryRate(usage)
   const primaryRows = windows(primary).map((window) => ({ name: quotaWindowLabel(window), window }))
@@ -195,6 +207,7 @@ export function UsageHUD({ account, now }: { account: Account; now: number }) {
         tokens={usage?.tokenUsage?.summary.lifetimeTokens}
         daily={usage?.tokenUsage?.dailyUsageBuckets}
         end={parseDate(usage?.fetchedAt) ?? new Date(now)}
+        range={range}
       />
     </section>
   )

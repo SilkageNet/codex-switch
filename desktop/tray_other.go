@@ -23,8 +23,9 @@ func newTray(app *application.App, toggle func()) trayController {
 	tray.OnRightClick(toggle)
 	return trayController{
 		start: func() {},
-		position: func(window *application.WebviewWindow) {
+		position: func(window *application.WebviewWindow) int {
 			_ = tray.PositionWindow(window, 6)
+			return 0
 		},
 		update: func(status core.DesktopTrayStatus) {
 			tray.SetLabel(status.Label)
