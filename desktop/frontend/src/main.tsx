@@ -412,16 +412,30 @@ function App() {
             {showAccountDetails && viewed?.usage?.planType && (
               <span className="plan">{viewed.usage.planType}</span>
             )}
-            <div className="detail-actions">
+            <div className="detail-actions" data-account={showAccountDetails && !!viewed}>
               {showOverview && accounts.length > 0 && (
                 <button className="icon-button" title={t('Refresh all accounts', '刷新所有账号')}
                   aria-label={t('Refresh all accounts', '刷新所有账号')} disabled={!!busy} onClick={() => void refresh()}>
                   <RefreshCw size={14} className={busy === 'refresh' ? 'spin' : ''} />
                 </button>
               )}
+              {showAccountDetails && viewed && !viewed.active && (
+                <button
+                  className="icon-button account-switch"
+                  title={t('Switch account', '切换账号')}
+                  aria-label={t(`Switch to ${viewed.alias}`, `切换到 ${viewed.alias}`)}
+                  aria-expanded={sheet?.kind === 'switch'}
+                  disabled={!!busy || ambiguous}
+                  onClick={() =>
+                    sheet?.kind === 'switch' ? closeSheet() : open({ kind: 'switch', id: viewed.id })
+                  }
+                >
+                  <ArrowLeftRight size={15} />
+                </button>
+              )}
               {showAccountDetails && viewed && (
                 <button
-                  className="icon-button"
+                  className="icon-button account-refresh"
                   title={[t('Refresh account', '刷新此账号'), updated].filter(Boolean).join(' · ')}
                   aria-label={t(`Refresh ${viewed.alias}`, `刷新 ${viewed.alias}`)}
                   disabled={!!busy}
@@ -435,7 +449,7 @@ function App() {
               )}
               {showAccountDetails && viewed && (
                 <button
-                  className="icon-button"
+                  className="icon-button account-reconnect"
                   title={t('Reconnect', '重新授权')}
                   aria-label={t('Reconnect', '重新授权')}
                   aria-expanded={sheet?.kind === 'reconnect'}
@@ -445,20 +459,6 @@ function App() {
                   }
                 >
                   <KeyRound size={15} />
-                </button>
-              )}
-              {showAccountDetails && viewed && !viewed.active && (
-                <button
-                  className="icon-button"
-                  title={t('Switch account', '切换账号')}
-                  aria-label={t(`Switch to ${viewed.alias}`, `切换到 ${viewed.alias}`)}
-                  aria-expanded={sheet?.kind === 'switch'}
-                  disabled={!!busy || ambiguous}
-                  onClick={() =>
-                    sheet?.kind === 'switch' ? closeSheet() : open({ kind: 'switch', id: viewed.id })
-                  }
-                >
-                  <ArrowLeftRight size={15} />
                 </button>
               )}
             </div>

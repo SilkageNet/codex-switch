@@ -337,6 +337,19 @@ p {
   gap: 2px;
   margin-inline-start: auto;
 }
+.detail-actions[data-account='true'] {
+  display: grid;
+  grid-template-columns: repeat(3, 26px);
+}
+.account-switch {
+  grid-column: 1;
+}
+.account-refresh {
+  grid-column: 2;
+}
+.account-reconnect {
+  grid-column: 3;
+}
 .detail-actions .icon-button {
   width: 26px;
 }
