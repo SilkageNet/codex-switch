@@ -7,9 +7,9 @@ import (
 	"os/exec"
 )
 
-const SupportsGracefulQuit = true
+var RequestQuit = requestQuit
 
-func RequestQuit(ctx context.Context) error {
+func requestQuit(ctx context.Context) error {
 	return exec.CommandContext(ctx, "/usr/bin/osascript", "-e", `if application id "com.openai.codex" is running then`, "-e", `tell application id "com.openai.codex" to quit`, "-e", "end if").Run()
 }
 

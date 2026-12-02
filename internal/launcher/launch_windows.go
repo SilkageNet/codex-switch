@@ -7,9 +7,9 @@ import (
 	"os/exec"
 )
 
-const SupportsGracefulQuit = true
+var RequestQuit = requestQuit
 
-func RequestQuit(ctx context.Context) error {
+func requestQuit(ctx context.Context) error {
 	return exec.CommandContext(ctx, "powershell.exe", "-NoProfile", "-NonInteractive", "-Command", `Get-Process -Name Codex,ChatGPT -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 -and $_.Path -like '*\WindowsApps\OpenAI.Codex_*\*' } | ForEach-Object { [void]$_.CloseMainWindow() }`).Run()
 }
 

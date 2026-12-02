@@ -69,7 +69,7 @@ func (options Options) DesktopDashboard() (Dashboard, error) {
 	}
 	view := Dashboard{
 		Accounts: make([]accountView, 0), CanSwitch: mode == codexhome.StoreFile,
-		CanRequestQuit: launcher.SupportsGracefulQuit, CodexBinary: runtime.bin,
+		CanRequestQuit: launcher.RequestQuit != nil, CodexBinary: runtime.bin,
 	}
 	standardHome, err := os.UserHomeDir()
 	if err == nil {
@@ -255,8 +255,8 @@ func (options Options) DesktopSwitchAccount(ctx context.Context, id string, requ
 	}
 	launch := standard.Path == runtime.home.Path
 	result, err := runtime.switchAccount(ctx, options.Version, id, false, launch)
-	if errors.Is(err, switcher.ErrCodexRunning) && requestQuit && launch && launcher.SupportsGracefulQuit {
-		if quitErr := quitAndWait(ctx); quitErr != nil {
+	if errors.Is(err, switcher.ErrCodexRunning) && requestQuit && launch && launcher.RequestQuit != nil {
+		if quitErr := quitAndWait(ctx, launcher.RequestQuit); quitErr != nil {
 			return DesktopSwitch{Status: "needs-exit", Message: quitErr.Error()}, nil
 		}
 		result, err = runtime.switchAccount(ctx, options.Version, id, false, launch)
@@ -273,10 +273,10 @@ func (options Options) DesktopSwitchAccount(ctx context.Context, id string, requ
 	return DesktopSwitch{Status: "done", Message: result.Warning}, nil
 }
 
-func quitAndWait(ctx context.Context) error {
+func quitAndWait(ctx context.Context, requestQuit func(context.Context) error) error {
 	ctx, cancel := context.WithTimeout(ctx, 12*time.Second)
 	defer cancel()
-	if err := launcher.RequestQuit(ctx); err != nil {
+	if err := requestQuit(ctx); err != nil {
 		return errors.New("could not close Codex automatically; quit it and try again")
 	}
 	ticker := time.NewTicker(300 * time.Millisecond)

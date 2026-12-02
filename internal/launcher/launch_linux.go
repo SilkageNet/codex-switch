@@ -8,9 +8,7 @@ import (
 	"os/exec"
 )
 
-const SupportsGracefulQuit = false
-
-func RequestQuit(context.Context) error { return fmt.Errorf("close Codex before switching") }
+var RequestQuit func(context.Context) error
 
 func Codex() error {
 	for _, candidate := range [][]string{{"gtk-launch", "chatgpt"}, {"gtk-launch", "com.openai.ChatGPT"}} {
