@@ -53,21 +53,28 @@ func (view Dashboard) TrayStatus(chinese bool, now time.Time, interval time.Dura
 		if !account.Active {
 			continue
 		}
-		status.Tooltip += " · " + DesktopTraySummary(account, chinese)
+		status.Tooltip += " · " + account.Alias
 		if account.Usage == nil || account.Usage.Status == "unavailable" {
+			status.Tooltip += " · —"
 			break
 		}
 		limit := mainRateLimit(account.Usage.RateLimits)
 		if limit == nil {
+			status.Tooltip += " · —"
 			break
 		}
 		var tightest *codexusage.RateLimitWindow
 		for _, window := range []*codexusage.RateLimitWindow{limit.Primary, limit.Secondary} {
-			if window != nil && (tightest == nil || window.UsedPercent > tightest.UsedPercent) {
+			if window == nil {
+				continue
+			}
+			status.Tooltip += " · " + trayWindowLabel(window, min(100, max(0, 100-window.UsedPercent)), chinese)
+			if tightest == nil || window.UsedPercent > tightest.UsedPercent {
 				tightest = window
 			}
 		}
 		if tightest == nil {
+			status.Tooltip += " · —"
 			break
 		}
 		status.Available = true
@@ -84,24 +91,6 @@ func (view Dashboard) TrayStatus(chinese bool, now time.Time, interval time.Dura
 		break
 	}
 	return status
-}
-
-func DesktopTraySummary(account accountView, chinese bool) string {
-	if account.Usage == nil || account.Usage.Status == "unavailable" {
-		return account.Alias + "  ·  —"
-	}
-	limit := mainRateLimit(account.Usage.RateLimits)
-	if limit == nil {
-		return account.Alias + "  ·  —"
-	}
-	label := account.Alias
-	for _, window := range []*codexusage.RateLimitWindow{limit.Primary, limit.Secondary} {
-		if window == nil {
-			continue
-		}
-		label += "  ·  " + trayWindowLabel(window, min(100, max(0, 100-window.UsedPercent)), chinese)
-	}
-	return label
 }
 
 func trayWindowLabel(window *codexusage.RateLimitWindow, remaining int, chinese bool) string {

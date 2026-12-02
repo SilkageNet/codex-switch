@@ -169,7 +169,12 @@ func main() {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	var visibilityEpoch atomic.Uint64
-	var show func()
+	var showPanel atomic.Pointer[func()]
+	openPanel := func() {
+		if show := showPanel.Load(); show != nil {
+			(*show)()
+		}
+	}
 	app := application.New(application.Options{
 		Name:       "Codex Switch",
 		Icon:       branding.PNG(128, false),
@@ -177,12 +182,8 @@ func main() {
 		Services:   []application.Service{application.NewService(service)},
 		OnShutdown: cancel,
 		SingleInstance: &application.SingleInstanceOptions{
-			UniqueID: fmt.Sprintf("net.silkage.codex-switch.%x", sha256.Sum256([]byte(paths.Root))),
-			OnSecondInstanceLaunch: func(application.SecondInstanceData) {
-				if show != nil {
-					show()
-				}
-			},
+			UniqueID:               fmt.Sprintf("net.silkage.codex-switch.%x", sha256.Sum256([]byte(paths.Root))),
+			OnSecondInstanceLaunch: func(application.SecondInstanceData) { openPanel() },
 		},
 		Mac: application.MacOptions{ActivationPolicy: application.ActivationPolicyAccessory},
 	})
@@ -206,11 +207,11 @@ func main() {
 		if w.IsVisible() {
 			service.hideWindow()
 		} else {
-			show()
+			openPanel()
 		}
 	}
 	tray := newTray(app, toggle)
-	show = func() {
+	show := func() {
 		visibilityEpoch.Add(1)
 		anchor := tray.position(w)
 		service.trayAnchor.Store(int32(anchor))
@@ -218,6 +219,7 @@ func main() {
 		w.Focus()
 		w.EmitEvent("tray-opened", anchor)
 	}
+	showPanel.Store(&show)
 	w.OnWindowEvent(events.Common.WindowLostFocus, func(*application.WindowEvent) {
 		epoch := visibilityEpoch.Load()
 		// Let a status-item click finish toggling before handling focus loss.

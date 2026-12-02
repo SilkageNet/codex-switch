@@ -3,7 +3,7 @@ import { Check, Plus, Settings } from 'lucide-react'
 import { t } from './format'
 import type { Account } from './usage'
 
-export function Avatar({ account, check = false }: { account: Account; check?: boolean }) {
+export function Avatar({ account }: { account: Account }) {
   const [failed, setFailed] = useState<string>()
   const name = account.alias.trim() || account.email?.split('@')[0] || '?'
   const words = name.split(/[\s_.-]+/u).filter(Boolean)
@@ -18,7 +18,7 @@ export function Avatar({ account, check = false }: { account: Account; check?: b
           initials.map((word) => Array.from(word)[0]).join('').toLocaleUpperCase()
         )}
       </span>
-      {check && account.active && <Check className="avatar-active" size={11} strokeWidth={2.8} />}
+      {account.active && <Check className="avatar-active" size={11} strokeWidth={2.8} />}
     </span>
   )
 }
@@ -81,7 +81,7 @@ export function AccountRail({
               onPointerLeave={unhover}
               onClick={() => select(account.id)}
             >
-              <Avatar account={account} check />
+              <Avatar account={account} />
             </button>
           )
         })}

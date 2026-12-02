@@ -17,7 +17,7 @@ export function Overview({ accounts, now, range, select }: { accounts: Account[]
             <button type="button" className="overview-row" key={account.id} onClick={() => select(account.id)}
               title={`${account.alias} · ${label}`}
               aria-label={`${account.alias} · ${label}${value === null ? '' : ` · ${value}%`}`}>
-              <Avatar account={account} check />
+              <Avatar account={account} />
               <strong className="overview-name">{account.alias}</strong>
               <span className="quota-meter" data-low={value !== null && value <= lowQuotaThreshold} aria-hidden>
                 <span style={{ width: `${value ?? 0}%` }} />

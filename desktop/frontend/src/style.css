@@ -28,7 +28,6 @@
   --frame: #434f61;
   --rule: #344053;
   --selection: #2d3a4e;
-  --cached: #8290a4;
   --chart-bar: #627fa6;
   --chart-tip: #263140;
   --mono: 'SFMono-Regular', 'Cascadia Code', Consolas, Menlo, monospace;
@@ -58,7 +57,6 @@
   --frame: #b6c2d3;
   --rule: #d9e1ec;
   --selection: #dce6f6;
-  --cached: #677991;
   --chart-bar: #7b9bc7;
   --chart-tip: #edf2f8;
 }
@@ -452,7 +450,6 @@ p {
   border-radius: 6px;
   background: none;
   color: var(--muted);
-  --wails-draggable: no-drag;
 }
 .icon-button:not(:disabled):hover {
   background: var(--hover);

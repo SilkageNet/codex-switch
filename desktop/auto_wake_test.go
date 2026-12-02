@@ -32,6 +32,9 @@ func TestAutoWakeTracksOneAttemptAcrossRestarts(t *testing.T) {
 	reset := wakeReading{FetchedAt: 310, Windows: map[int64]wakeWindow{
 		weekly: {Used: 0}, fiveHours: {Used: 0, ResetsAt: 290},
 	}}
+	incomplete := reset
+	incomplete.Partial = true
+	observe(incomplete, 0)
 	observe(reset, 2)
 	store, err = loadAutoWake(path)
 	if err != nil || !store.enabled() {
@@ -55,6 +58,7 @@ func TestAutoWakeRejectsActiveAndBlockedWindows(t *testing.T) {
 		name    string
 		window  wakeWindow
 		blocked bool
+		partial bool
 		want    bool
 	}{
 		{name: "unchanged deadline is inconclusive", window: wakeWindow{ResetsAt: estimate}},
@@ -63,9 +67,10 @@ func TestAutoWakeRejectsActiveAndBlockedWindows(t *testing.T) {
 		{name: "deadline from the previous window", window: wakeWindow{ResetsAt: at - 5}, want: true},
 		{name: "use already started the window", window: wakeWindow{Used: 1, ResetsAt: estimate + 5}},
 		{name: "another limit blocks included usage", window: wakeWindow{}, blocked: true},
+		{name: "incomplete confirmation", window: wakeWindow{}, partial: true},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			after := wakeReading{FetchedAt: at + 5, Windows: map[int64]wakeWindow{weekly: test.window}, Blocked: test.blocked}
+			after := wakeReading{FetchedAt: at + 5, Windows: map[int64]wakeWindow{weekly: test.window}, Blocked: test.blocked, Partial: test.partial}
 			if got := confirmedIdle(due, before, after); got != test.want {
 				t.Fatalf("confirmedIdle = %t, want %t", got, test.want)
 			}

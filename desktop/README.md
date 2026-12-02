@@ -19,10 +19,10 @@ the exact value. Settings includes theme, language, and Quit.
 
 When a quota window may need to start, the account header shows a lightning
 button. It runs the same isolated request as `codex-switch account wake` and
-uses a small amount of usage. Enable Auto Wake in Settings to
-send at most one request per account after a detected reset. It only runs
-while Codex Switch is open, checks the main quota again first, and leaves
-existing countdowns alone. Auto Wake is off by default.
+uses a small amount of usage. Enable Auto Wake in Settings to send at most
+one request per account after a detected reset. Codex Switch checks the main
+quota again before sending the request. Auto Wake runs while Codex Switch is
+open and is off by default.
 
 The app reads the CLI's vault and usage cache. Existing users can open the app
 directly. To get started with a new vault, add an account through the official
@@ -56,7 +56,7 @@ license notices. The separate desktop Go module keeps Wails dependencies
 outside the CLI dependency graph.
 
 The macOS build enables Wails' `private_mac_apis` tag so the desktop can show
-through the gaps around the rail and its panels.
+through the transparent area around the tray panel.
 
 For frontend development with synthetic data, start `npm --prefix frontend run
 dev` and visit `/?preview`. This preview is excluded from the native app's

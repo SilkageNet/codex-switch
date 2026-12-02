@@ -104,7 +104,12 @@ func newWakeReading(fetchedAt time.Time, limits *codexusage.RateLimits) wakeRead
 		if window.ResetsAt != nil {
 			value.ResetsAt = *window.ResetsAt
 		}
-		reading.Windows[*window.WindowDurationMins] = value
+		minutes := *window.WindowDurationMins
+		if _, duplicate := reading.Windows[minutes]; duplicate {
+			reading.Partial = true
+			continue
+		}
+		reading.Windows[minutes] = value
 	}
 	return reading
 }
@@ -142,7 +147,7 @@ func (store *autoWake) observe(id string, current wakeReading) ([]int64, error) 
 	store.mu.Lock()
 	defer store.mu.Unlock()
 	previous := store.state.Readings[id]
-	if !store.state.Enabled || len(current.Windows) == 0 || current.FetchedAt <= previous.FetchedAt {
+	if !store.state.Enabled || current.Partial || len(current.Windows) == 0 || current.FetchedAt <= previous.FetchedAt {
 		return nil, nil
 	}
 
@@ -169,7 +174,7 @@ func (store *autoWake) observe(id string, current wakeReading) ([]int64, error) 
 }
 
 func confirmedIdle(due []int64, before, after wakeReading) bool {
-	if after.Blocked || after.FetchedAt <= before.FetchedAt {
+	if after.Blocked || after.Partial || after.FetchedAt <= before.FetchedAt {
 		return false
 	}
 	for _, minutes := range due {

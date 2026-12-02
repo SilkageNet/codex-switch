@@ -35,12 +35,14 @@ malicious process already running as the same user.
 
 ## Desktop app
 
-Codex Switch shows the active quota, credits, reset windows, and token history
-alongside other saved accounts. Refresh one account or all accounts without
-changing the current login. The menu bar or tray opens a compact
-account rail. Hover over an account to preview cached limits, or click to pin its
-usage details. Use the Switch action to change the Codex login. The app and CLI
-share an encrypted vault and project recovery.
+The menu bar or tray shows the current Codex account's remaining quota and
+opens a compact dashboard. The current account appears first. Browse other
+accounts' quotas, reset times, credits, and token usage without switching,
+or use Switch to change the login. The desktop app and CLI share an
+encrypted vault and project recovery.
+
+Settings controls the background refresh interval and optional Auto Wake.
+Wake sends one minimal Codex request to start a waiting quota window.
 
 Desktop archives target macOS 13+ (Apple Silicon and Intel) and Windows x64
 with WebView2. See [desktop builds and setup](desktop/README.md). Linux and WSL

@@ -94,8 +94,5 @@ run('go', [
   output,
   '.',
 ])
-if (mac) {
-  run('codesign', ['--force', '--sign', '-', bundle])
-  run('ditto', ['-c', '-k', '--sequesterRsrc', '--keepParent', bundle, join(bin, 'codex-switch-macos.zip')])
-}
+if (mac) run('codesign', ['--force', '--sign', '-', bundle])
 console.log(`Built ${output}`)
