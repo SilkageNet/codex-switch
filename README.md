@@ -35,26 +35,32 @@ malicious process already running as the same user.
 
 ## Desktop app
 
-The menu bar or tray shows the current Codex account's remaining quota and
-opens a compact dashboard. The current account appears first. Browse other
-accounts' quotas, reset times, credits, and token usage without switching,
-or use Switch to change the login. The desktop app and CLI share an
-encrypted vault and project recovery.
+[Download Codex Switch](https://github.com/SilkageNet/codex-switch/releases/latest)
+for macOS 13+ (Apple Silicon or Intel) or Windows x64 (WebView2).
 
-Settings controls the background refresh interval and optional Auto Wake.
-Wake sends one minimal Codex request to start a waiting quota window.
+<img src="desktop/docs/overview.png" width="354" alt="Codex Switch desktop overview with three demo accounts, quota bars, and a token activity chart">
 
-Desktop archives target macOS 13+ (Apple Silicon and Intel) and Windows x64
-with WebView2. See [desktop builds and setup](desktop/README.md). Linux and WSL
-use the CLI.
+The screenshot uses synthetic account and usage data.
 
-## Install the CLI from source
+The tray shows the current Codex account's remaining quota. Open it to switch
+accounts or check quota, reset times, credits, and token activity across saved
+accounts. Use the logo for the overview. Settings includes the refresh interval,
+language, appearance, and optional Auto Wake. The desktop app shares the CLI's
+encrypted vault and local project recovery.
+
+See the [desktop guide](desktop/README.md) for setup, screenshots, and platform
+requirements. On Linux and WSL, use the CLI.
+
+## Install the CLI
+
+[Release archives](https://github.com/SilkageNet/codex-switch/releases/latest)
+are available for macOS, Linux, and Windows. CLI checksums are in
+`checksums.txt`. You can also install from source:
 
 ```bash
 go install github.com/SilkageNet/codex-switch/cmd/codex-switch@latest
+codex-switch version
 ```
-
-Release archives for macOS, Linux, and Windows are published on GitHub.
 
 Adding accounts and querying live usage require an official Codex CLI that this
 process can launch. On macOS, `codex-switch` checks `PATH` first and then the
