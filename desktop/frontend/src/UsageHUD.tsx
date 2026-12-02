@@ -1,5 +1,5 @@
 import { useState, type CSSProperties } from 'react'
-import { AlertCircle, ChevronDown, Coins, Ticket, Zap } from 'lucide-react'
+import { AlertCircle, ChevronDown, Coins, Ticket } from 'lucide-react'
 import { absolute, compact, countdown, duration, full, t } from './format'
 import {
   expires,
@@ -161,14 +161,7 @@ function AccountCredits({ account, now }: { account: Account; now: number }) {
   )
 }
 
-export function UsageHUD({ account, now, range, wake, wakeDisabled, wakeOpen }: {
-  account: Account
-  now: number
-  range: TokenRange
-  wake: () => void
-  wakeDisabled: boolean
-  wakeOpen: boolean
-}) {
+export function UsageHUD({ account, now, range }: { account: Account; now: number; range: TokenRange }) {
   const usage = account.usage
   const primary = primaryRate(usage)
   const primaryRows = windows(primary).map((window) => ({ name: quotaWindowLabel(window), window }))
@@ -208,13 +201,7 @@ export function UsageHUD({ account, now, range, wake, wakeDisabled, wakeOpen }: 
           </div>
         </details>
       )}
-      <div className="quota-footer">
-        <AccountCredits account={account} now={now} />
-        <button type="button" className="icon-button wake-button" title={t('Wake account', '唤醒账号')}
-          aria-label={t('Wake account', '唤醒账号')} aria-expanded={wakeOpen} disabled={wakeDisabled} onClick={wake}>
-          <Zap size={14} aria-hidden />
-        </button>
-      </div>
+      <AccountCredits account={account} now={now} />
       <TokenActivity
         key={account.id}
         tokens={usage?.tokenUsage?.summary.lifetimeTokens}

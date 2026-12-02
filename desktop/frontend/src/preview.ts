@@ -40,6 +40,7 @@ const board: Board = {
       active: true,
       alias: 'Personal',
       email: 'personal@example.com',
+      wakeNotNeeded: true,
       usage: usage(24, 67, 16.4e9),
     },
     { id: 'studio', active: false, alias: 'Studio', email: 'studio@example.com', usage: usage(9, 12, 3.8e9) },
@@ -72,10 +73,18 @@ export const preview = {
     return structuredClone(board)
   },
   async Wake(id: string) {
-    if (board.accounts.find((item) => item.id === id)?.usage?.error) {
+    const account = board.accounts.find((item) => item.id === id)
+    if (account?.usage?.error) {
       throw new Error('Sign in again to wake this account.')
     }
+    if (account) account.wakeNotNeeded = true
     return this.Refresh(id)
+  },
+  async RefreshMinutes() {
+    return Number(localStorage.getItem('codex-switch.preview.refresh-minutes') ?? 15)
+  },
+  async SetRefreshMinutes(minutes: number) {
+    localStorage.setItem('codex-switch.preview.refresh-minutes', String(minutes))
   },
   async AutoWakeEnabled() {
     return localStorage.getItem('codex-switch.preview.auto-wake') === 'true'

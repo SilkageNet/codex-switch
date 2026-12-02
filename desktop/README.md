@@ -10,15 +10,16 @@ and Settings. A check identifies the current login. Codex Switch uses the
 profile picture when the saved sign-in includes one and falls back to initials.
 Overview compares remaining quota across accounts and combines their cached
 token activity. Refresh all accounts from Overview or refresh one from its
-details. Saved accounts also refresh in the background about every 15 minutes.
+details. Saved accounts also refresh in the background. Choose 5, 15, 30, or 60
+minutes in Settings. The default is 15 minutes.
 
 The macOS menu bar shows the current login's tightest remaining quota as a bar
 and percentage. On Windows, a ring wraps the tray logo and its tooltip shows
 the exact value. Settings includes theme, language, and Quit.
 
-The lightning button in an account's quota section runs the same isolated
-request as `codex-switch account wake`. It can start a waiting Codex quota
-window and uses a small amount of usage. Enable Auto Wake in Settings to
+When a quota window may need to start, the account header shows a lightning
+button. It runs the same isolated request as `codex-switch account wake` and
+uses a small amount of usage. Enable Auto Wake in Settings to
 send at most one request per account after a detected reset. It only runs
 while Codex Switch is open, checks the main quota again first, and leaves
 existing countdowns alone. Auto Wake is off by default.

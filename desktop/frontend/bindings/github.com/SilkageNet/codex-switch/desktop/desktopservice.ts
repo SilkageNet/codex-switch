@@ -45,8 +45,16 @@ export function Refresh(id: string): $CancellablePromise<app$0.Dashboard> {
     return $Call.ByID(1467098548, id);
 }
 
+export function RefreshMinutes(): $CancellablePromise<number> {
+    return $Call.ByID(82829749);
+}
+
 export function SetAutoWake(enabled: boolean): $CancellablePromise<void> {
     return $Call.ByID(941542840, enabled);
+}
+
+export function SetRefreshMinutes(minutes: number): $CancellablePromise<void> {
+    return $Call.ByID(1148994291, minutes);
 }
 
 export function Switch(id: string, requestQuit: boolean): $CancellablePromise<app$0.DesktopSwitch> {

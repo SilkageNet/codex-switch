@@ -47,7 +47,7 @@ type DesktopTrayStatus struct {
 	Available bool
 }
 
-func (view Dashboard) TrayStatus(chinese bool, now time.Time) DesktopTrayStatus {
+func (view Dashboard) TrayStatus(chinese bool, now time.Time, interval time.Duration) DesktopTrayStatus {
 	status := DesktopTrayStatus{Tooltip: "Codex Switch"}
 	for _, account := range view.Accounts {
 		if !account.Active {
@@ -73,7 +73,7 @@ func (view Dashboard) TrayStatus(chinese bool, now time.Time) DesktopTrayStatus 
 		status.Available = true
 		status.Remaining = min(100, max(0, 100-tightest.UsedPercent))
 		status.Label = trayWindowLabel(tightest, status.Remaining, chinese)
-		if account.Usage.Error != "" || now.Sub(account.Usage.FetchedAt) > DesktopRefreshInterval+2*time.Minute ||
+		if account.Usage.Error != "" || now.Sub(account.Usage.FetchedAt) > interval+2*time.Minute ||
 			(tightest.ResetsAt != nil && *tightest.ResetsAt <= now.Unix()) {
 			if chinese {
 				status.Tooltip += " · 上次读取"

@@ -37,6 +37,7 @@ export interface accountView {
     "authenticatedAt": string;
     "lastUsedAt"?: string;
     "usage"?: usageView | null;
+    "wakeNotNeeded"?: boolean;
 }
 
 export interface usageView {

@@ -72,3 +72,31 @@ func TestAutoWakeRejectsActiveAndBlockedWindows(t *testing.T) {
 		})
 	}
 }
+
+func TestWakeVisibilityRequiresAConfirmedRunningWindow(t *testing.T) {
+	const at = int64(1000)
+	const running = at + 3600
+	for _, test := range []struct {
+		name    string
+		windows map[int64]wakeWindow
+		partial bool
+		hide    bool
+	}{
+		{name: "no data"},
+		{name: "running with usage", windows: map[int64]wakeWindow{weekly: {Used: 5, ResetsAt: running}}, hide: true},
+		{name: "running with rounded zero", windows: map[int64]wakeWindow{weekly: {ResetsAt: running}}, hide: true},
+		{name: "previous deadline passed", windows: map[int64]wakeWindow{weekly: {Used: 5, ResetsAt: at + 20}}},
+		{name: "provisional week", windows: map[int64]wakeWindow{weekly: {ResetsAt: at + weekly*60}}},
+		{name: "primary running but secondary idle", windows: map[int64]wakeWindow{
+			weekly: {Used: 5, ResetsAt: running}, fiveHours: {},
+		}},
+		{name: "partial reading", windows: map[int64]wakeWindow{weekly: {Used: 5, ResetsAt: running}}, partial: true},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			reading := wakeReading{FetchedAt: at, Windows: test.windows, Partial: test.partial}
+			if got := reading.wakeNotNeeded(at + 30); got != test.hide {
+				t.Fatalf("wakeNotNeeded = %t, want %t", got, test.hide)
+			}
+		})
+	}
+}

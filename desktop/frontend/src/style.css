@@ -276,17 +276,23 @@ button:disabled {
   flex: 1;
   flex-direction: column;
   min-height: 0;
-  overflow: auto;
-  padding: 0 15px 11px;
+  overflow: hidden;
+  padding-block-end: 10px;
   animation: change-account 160ms ease-out both;
+}
+.preferences-body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding-inline: 15px;
 }
 .preference-row {
   display: grid;
   flex: none;
   grid-template-columns: minmax(max-content, 1fr) minmax(0, 172px);
   align-items: center;
-  min-height: 43px;
-  gap: 10px;
+  min-height: 36px;
+  gap: 8px;
 }
 .preference-row + .preference-row {
   border-top: 1px solid var(--rule);
@@ -299,6 +305,9 @@ button:disabled {
   border: 1px solid var(--border);
   border-radius: 7px;
   background: var(--rail);
+}
+.preference-options[data-count='4'] {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
 }
 .preference-options label {
   position: relative;
@@ -324,6 +333,9 @@ button:disabled {
   color: var(--text);
   font-weight: 620;
 }
+.preference-options input:disabled + span {
+  opacity: .55;
+}
 .preference-options input:focus-visible + span {
   outline: 2px solid var(--focus);
   outline-offset: -1px;
@@ -331,7 +343,7 @@ button:disabled {
 .auto-wake-row {
   position: relative;
   grid-template-columns: minmax(0, 1fr) auto;
-  min-height: 48px;
+  min-height: 42px;
   cursor: pointer;
 }
 .auto-wake-row small {
@@ -375,8 +387,7 @@ button:disabled {
   display: flex;
   flex: none;
   justify-content: flex-end;
-  margin-block-start: auto;
-  padding-block-start: 12px;
+  padding: 7px 15px 0;
 }
 button svg {
   flex-shrink: 0;
@@ -412,16 +423,19 @@ p {
 }
 .detail-actions[data-account='true'] {
   display: grid;
-  grid-template-columns: repeat(3, 26px);
+  grid-template-columns: repeat(4, 26px);
 }
-.account-switch {
+.account-wake {
   grid-column: 1;
 }
-.account-refresh {
+.account-switch {
   grid-column: 2;
 }
-.account-reconnect {
+.account-refresh {
   grid-column: 3;
+}
+.account-reconnect {
+  grid-column: 4;
 }
 .detail-actions .icon-button {
   width: 26px;
@@ -597,21 +611,6 @@ main {
   flex-shrink: 0;
 }
 
-.quota-footer {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  min-height: 25px;
-}
-.wake-button {
-  width: 24px;
-  height: 24px;
-  margin-inline-start: auto;
-}
-.wake-button[aria-expanded='true'] {
-  background: var(--selection);
-  color: var(--text);
-}
 .account-credits {
   display: flex;
   align-items: center;

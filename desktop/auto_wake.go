@@ -11,6 +11,8 @@ import (
 	"github.com/SilkageNet/codex-switch/internal/codexusage"
 )
 
+const resetEstimateSlack = 10 // seconds
+
 type wakeWindow struct {
 	Used     int   `json:"used"`
 	ResetsAt int64 `json:"resetsAt,omitempty"`
@@ -20,6 +22,7 @@ type wakeReading struct {
 	FetchedAt int64                `json:"fetchedAt"`
 	Windows   map[int64]wakeWindow `json:"windows"`
 	Blocked   bool                 `json:"-"`
+	Partial   bool                 `json:"-"`
 }
 
 type wakeState struct {
@@ -94,6 +97,7 @@ func newWakeReading(fetchedAt time.Time, limits *codexusage.RateLimits) wakeRead
 		}
 		reading.Blocked = reading.Blocked || window.UsedPercent >= 100
 		if window.WindowDurationMins == nil || *window.WindowDurationMins <= 0 || window.UsedPercent < 0 || window.UsedPercent > 100 {
+			reading.Partial = true
 			continue
 		}
 		value := wakeWindow{Used: window.UsedPercent}
@@ -116,7 +120,22 @@ func (window wakeWindow) possiblyIdle(at, minutes int64) bool {
 		return true
 	}
 	delta := window.ResetsAt - at - minutes*60
-	return delta >= -10 && delta <= 10
+	return delta >= -resetEstimateSlack && delta <= resetEstimateSlack
+}
+
+func (reading wakeReading) wakeNotNeeded(now int64) bool {
+	if reading.Partial || len(reading.Windows) == 0 {
+		return false
+	}
+	for minutes, window := range reading.Windows {
+		// A fixed countdown still in progress is evidence that the
+		// window started, even when a small request rounds down to 0%.
+		if window.ResetsAt <= now ||
+			(window.Used == 0 && window.ResetsAt-reading.FetchedAt >= minutes*60-resetEstimateSlack) {
+			return false
+		}
+	}
+	return true
 }
 
 func (store *autoWake) observe(id string, current wakeReading) ([]int64, error) {

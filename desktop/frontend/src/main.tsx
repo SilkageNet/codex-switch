@@ -44,6 +44,8 @@ type Backend = {
   Wake(id: string): Promise<Board>
   AutoWakeEnabled(): Promise<boolean>
   SetAutoWake(enabled: boolean): Promise<void>
+  RefreshMinutes(): Promise<number>
+  SetRefreshMinutes(minutes: number): Promise<void>
   Switch(id: string, quit: boolean): Promise<SwitchReply>
   Login(alias: string, id: string): Promise<void> & { cancel?: () => void }
   Import(alias: string): Promise<void>
@@ -131,7 +133,9 @@ function App() {
   const [preferences, setPreferences] = useState(initialPreferences)
   const [autoWake, setAutoWake] = useState<boolean>()
   const [autoWakeSaving, setAutoWakeSaving] = useState(false)
-  const [autoWakeError, setAutoWakeError] = useState('')
+  const [refreshMinutes, setRefreshMinutes] = useState<number>()
+  const [refreshSaving, setRefreshSaving] = useState(false)
+  const [scheduleError, setScheduleError] = useState('')
   const [language, updateLanguage] = useState(initialLanguage)
   const preferenceSequence = useRef(0)
   const [busy, setBusy] = useState('')
@@ -161,19 +165,34 @@ function App() {
   }, [sheetOpen])
 
   useEffect(() => {
-    void backend.AutoWakeEnabled().then(setAutoWake).catch((error) => setAutoWakeError(errorText(error)))
+    void backend.AutoWakeEnabled().then(setAutoWake).catch((error) => setScheduleError(errorText(error)))
+    void backend.RefreshMinutes().then(setRefreshMinutes).catch((error) => setScheduleError(errorText(error)))
   }, [])
 
   async function changeAutoWake(value: boolean) {
     setAutoWakeSaving(true)
-    setAutoWakeError('')
+    setScheduleError('')
     try {
       await backend.SetAutoWake(value)
       setAutoWake(value)
     } catch (error) {
-      setAutoWakeError(errorText(error))
+      setScheduleError(errorText(error))
     } finally {
       setAutoWakeSaving(false)
+    }
+  }
+
+  async function changeRefreshMinutes(minutes: number) {
+    setRefreshSaving(true)
+    setScheduleError('')
+    try {
+      await backend.SetRefreshMinutes(minutes)
+      setRefreshMinutes(minutes)
+      if (!op.current) await load()
+    } catch (error) {
+      setScheduleError(errorText(error))
+    } finally {
+      setRefreshSaving(false)
     }
   }
 
@@ -352,7 +371,7 @@ function App() {
   const updated = snapshot ? t(`Updated ${age(snapshot, now)}`, `更新于${age(snapshot, now)}`) : undefined
 
   async function submitWake() {
-    if (!target) return
+    if (!target || target.wakeNotNeeded) return
     await action('wake', async () => {
       commit(await backend.Wake(target.id))
       closeSheet()
@@ -453,6 +472,14 @@ function App() {
                 <button className="icon-button" title={t('Refresh all accounts', '刷新所有账号')}
                   aria-label={t('Refresh all accounts', '刷新所有账号')} disabled={!!busy} onClick={() => void refresh()}>
                   <RefreshCw size={14} className={busy === 'refresh' ? 'spin' : ''} />
+                </button>
+              )}
+              {showAccountDetails && viewed && !viewed.wakeNotNeeded && board?.codexBinary && (
+                <button type="button" className="icon-button account-wake"
+                  title={t('Wake account', '唤醒账号')}
+                  aria-label={t('Wake account', '唤醒账号')} aria-expanded={sheet?.kind === 'wake'} disabled={!!busy}
+                  onClick={() => sheet?.kind === 'wake' ? closeSheet() : open({ kind: 'wake', id: viewed.id })}>
+                  <Zap size={15} aria-hidden />
                 </button>
               )}
               {showAccountDetails && viewed && !viewed.active && (
@@ -557,9 +584,12 @@ function App() {
               )}
               {sheet.kind === 'wake' && (
                 <>
-                  <p>{t('Start an idle window with one request. Uses a small amount of quota.', '发送一次请求以启动空闲窗口，会消耗少量额度。')}</p>
+                  <p>{target?.wakeNotNeeded
+                    ? t('The quota windows are already running.', '额度窗口已经开始计时。')
+                    : t('Start an idle window with one request. Uses a small amount of quota.', '发送一次请求以启动空闲窗口，会消耗少量额度。')}</p>
                   <div className="action-buttons">
-                    <button className="button primary" disabled={!!busy} onClick={() => void submitWake()}>
+                    <button className="button primary" disabled={!!busy || !target || target.wakeNotNeeded}
+                      onClick={() => void submitWake()}>
                       {busy === 'wake' ? <LoaderCircle size={14} className="spin" /> : <Zap size={14} />}
                       {busy === 'wake' ? t('Waking…', '正在唤醒…') : t('Wake', '唤醒')}
                     </button>
@@ -656,8 +686,11 @@ function App() {
               change={changePreferences}
               autoWake={autoWake}
               autoWakeSaving={autoWakeSaving}
-              autoWakeError={autoWakeError}
               changeAutoWake={(value) => void changeAutoWake(value)}
+              refreshMinutes={refreshMinutes}
+              refreshSaving={refreshSaving}
+              changeRefreshMinutes={(value) => void changeRefreshMinutes(value)}
+              scheduleError={scheduleError}
               busy={!!busy}
               quit={() => {
                 if (!isPreview) void DesktopService.QuitApp()
@@ -734,11 +767,7 @@ function App() {
                     </div>
                   )}
                   {viewed ? (
-                    <UsageHUD key={viewed.id} account={viewed} now={now} range={tokenRange}
-                      wakeDisabled={!board.codexBinary || !!busy}
-                      wakeOpen={sheet?.kind === 'wake'}
-                      wake={() => sheet?.kind === 'wake' ? closeSheet() : open({ kind: 'wake', id: viewed.id })}
-                    />
+                    <UsageHUD key={viewed.id} account={viewed} now={now} range={tokenRange} />
                   ) : (
                     <Overview accounts={accounts} now={now} range={tokenRange} select={(id) => navigate({ kind: 'account', id })} />
                   )}

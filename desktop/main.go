@@ -41,6 +41,9 @@ type DesktopService struct {
 	quitApp       func()
 	trayAnchor    atomic.Int32
 	autoWake      *autoWake
+	refreshPath   string
+	refreshMins   atomic.Int32
+	refreshChange chan struct{}
 }
 
 func (service *DesktopService) TrayAnchor() int { return int(service.trayAnchor.Load()) }
@@ -61,10 +64,7 @@ func (service *DesktopService) ApplyPreferences(language string, sequence int) {
 
 func (service *DesktopService) Dashboard() (core.Dashboard, error) {
 	view, err := service.options.DesktopDashboard()
-	if err == nil && service.updateTray != nil {
-		service.updateTray(view)
-	}
-	return view, err
+	return service.dashboardResult(view, err)
 }
 
 func (service *DesktopService) Refresh(ctx context.Context, id string) (core.Dashboard, error) {
@@ -72,9 +72,7 @@ func (service *DesktopService) Refresh(ctx context.Context, id string) (core.Das
 	err := service.run(func() error {
 		var err error
 		view, err = service.options.DesktopRefresh(ctx, id)
-		if err == nil {
-			service.updateTray(view)
-		}
+		view, err = service.dashboardResult(view, err)
 		return err
 	})
 	return view, err
@@ -85,12 +83,31 @@ func (service *DesktopService) Wake(ctx context.Context, id string) (core.Dashbo
 	err := service.run(func() error {
 		var err error
 		view, err = service.options.DesktopWake(ctx, id)
-		if err == nil {
-			service.updateTray(view)
-		}
+		view, err = service.dashboardResult(view, err)
 		return err
 	})
 	return view, err
+}
+
+func (service *DesktopService) dashboardResult(view core.Dashboard, err error) (core.Dashboard, error) {
+	if err != nil {
+		return view, err
+	}
+	now := time.Now()
+	interval := service.refreshInterval()
+	for i := range view.Accounts {
+		account := &view.Accounts[i]
+		if usage := account.Usage; usage != nil && usage.Error == "" {
+			readAge := now.Sub(usage.FetchedAt)
+			if readAge >= 0 && readAge <= interval+2*time.Minute {
+				account.WakeNotNeeded = newWakeReading(usage.FetchedAt, usage.RateLimits).wakeNotNeeded(now.Unix())
+			}
+		}
+	}
+	if service.updateTray != nil {
+		service.updateTray(view)
+	}
+	return view, nil
 }
 
 func (service *DesktopService) AutoWakeEnabled() bool {
@@ -142,7 +159,13 @@ func main() {
 	if err != nil {
 		log.Printf("load auto wake settings: %v", err)
 	}
-	service := &DesktopService{options: core.Options{Version: version}, autoWake: wakeSettings}
+	service := &DesktopService{
+		options:       core.Options{Version: version},
+		autoWake:      wakeSettings,
+		refreshPath:   filepath.Join(paths.Root, "desktop-refresh-minutes"),
+		refreshChange: make(chan struct{}, 1),
+	}
+	service.refreshMins.Store(int32(loadRefreshMinutes(service.refreshPath)))
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	var visibilityEpoch atomic.Uint64
@@ -209,7 +232,7 @@ func main() {
 	var lastStatus core.DesktopTrayStatus
 	var chinese bool
 	refreshStatus := func() {
-		status := trayView.TrayStatus(chinese, time.Now())
+		status := trayView.TrayStatus(chinese, time.Now(), service.refreshInterval())
 		if status != lastStatus {
 			tray.update(status)
 			lastStatus = status
