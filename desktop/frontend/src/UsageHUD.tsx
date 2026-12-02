@@ -1,8 +1,9 @@
 import { useState } from 'react'
-import { Activity, AlertCircle, ChevronDown, Clock3, Coins, RotateCcw } from 'lucide-react'
+import { AlertCircle, ChevronDown, Clock3, Coins, Ticket } from 'lucide-react'
 import { absolute, compact, countdown, duration, full, t } from './format'
 import {
   expires,
+  lowQuotaThreshold,
   parseDate,
   primaryRate,
   remaining,
@@ -18,13 +19,11 @@ function quotaWindowLabel(window: Window) {
   return duration(window.windowDurationMins)
 }
 
-const ticks = 24
-
 function QuotaReadout({ name, window, now }: { name: string; window: Window; now: number }) {
   const value = remaining(window)
   const reset = window.resetsAt || null
   return (
-    <div className={`quota-readout${value <= 10 ? ' critical' : value <= 30 ? ' low' : ''}`}>
+    <div className={`quota-readout${value <= lowQuotaThreshold ? ' low' : ''}`}>
       <div className="readout-header">
         <span className="quota-name" title={name}>
           {name}
@@ -46,14 +45,7 @@ function QuotaReadout({ name, window, now }: { name: string; window: Window; now
         aria-valuemax={100}
         aria-valuenow={value}
       >
-        {Array.from({ length: ticks }, (_, index) => {
-          const cover = Math.min(1, Math.max(0, (value * ticks) / 100 - index))
-          return (
-            <i key={index}>
-              <span style={{ width: `${cover * 100}%` }} />
-            </i>
-          )
-        })}
+        <span style={{ width: `${value}%` }} />
       </span>
     </div>
   )
@@ -66,11 +58,11 @@ function TokenActivity({ account, now }: { account: Account; now: number }) {
   const series = trend(usage?.tokenUsage?.dailyUsageBuckets, parseDate(usage?.fetchedAt) ?? new Date(now))
   const max = Math.max(1, ...series.map((bucket) => bucket.tokens ?? 0))
   const hovered = point == null ? null : series[point]
+  const latest = series.reduce((last, bucket, index) => (bucket.tokens == null ? last : index), -1)
   if (tokens == null && !series.length) return null
   return (
     <section className="token-activity" aria-label={t('Token usage', 'Token 用量')}>
       <header className="section-heading">
-        <Activity size={13} className="trend-icon" aria-hidden />
         <h2>{t('Tokens', 'Token')}</h2>
         {series.length > 0 && <span className="section-context">{t('14d', '14 天')}</span>}
         {tokens != null && (
@@ -102,7 +94,7 @@ function TokenActivity({ account, now }: { account: Account; now: number }) {
           {series.map(({ day, tokens }, index) => (
             <div
               key={day}
-              className={`trend-bin${tokens == null ? ' no-bucket' : ''}${point === index ? ' highlighted' : ''}`}
+              className={`trend-bin${tokens == null ? ' no-bucket' : ''}${(point ?? latest) === index ? ' featured' : ''}${point === index ? ' highlighted' : ''}`}
               onPointerEnter={() => setPoint(index)}
             >
               <span style={{ height: `${(Math.max(0, tokens ?? 0) / max) * 100}%` }} />
@@ -130,22 +122,25 @@ function AccountCredits({ account, now }: { account: Account; now: number }) {
   const balance = credits?.unlimited ? '∞' : credits?.balance?.trim()
   const count = limits?.rateLimitResetCredits?.availableCount
   const next = expires(account.usage, now)
+  const resets = t('Reset credits', '重置券')
   if (!balance && count == null) return null
   return (
     <div className="account-credits">
       {balance && (
         <span title={t('Credits balance', '点数余额')}>
-          <Coins size={13} />
-          <span>{t('Credits', '点数')}</span>
+          <Coins size={14} aria-hidden />
+          <span className="sr-only">{t('Credits', '点数')}</span>
           <strong>
             {balance === '∞' || !Number.isFinite(Number(balance)) ? balance : full(Number(balance))}
           </strong>
         </span>
       )}
       {count != null && (
-        <span title={next ? t(`Expires ${absolute(next)}`, `${absolute(next)}到期`) : undefined}>
-          <RotateCcw size={13} />
-          <span>{t('Resets', '重置券')}</span>
+        <span
+          title={next ? `${resets} · ${t(`Expires ${absolute(next)}`, `${absolute(next)}到期`)}` : resets}
+        >
+          <Ticket size={14} aria-hidden />
+          <span className="sr-only">{resets}</span>
           <strong>{count}</strong>
         </span>
       )}

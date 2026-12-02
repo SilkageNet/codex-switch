@@ -1,7 +1,15 @@
 import type { CSSProperties } from 'react'
 import { AlertCircle, Check, Clock3, GripHorizontal, Plus, Settings } from 'lucide-react'
 import { t } from './format'
-import { parseDate, primaryRate, remaining, windows, type Account, type Window } from './usage'
+import {
+  lowQuotaThreshold,
+  parseDate,
+  primaryRate,
+  remaining,
+  windows,
+  type Account,
+  type Window,
+} from './usage'
 
 function periodLabel(window: Window) {
   const minutes = window.windowDurationMins
@@ -21,8 +29,6 @@ function isStale(account: Account, now: number, limits: Window[]) {
   )
 }
 
-const quotaTone = (value: number) => (value <= 10 ? 'critical' : value <= 30 ? 'low' : 'healthy')
-
 function railReading(account: Account, now: number) {
   const limits = windows(primaryRate(account.usage))
   const window = limits.slice().sort((a, b) => b.usedPercent - a.usedPercent)[0]
@@ -32,7 +38,7 @@ function railReading(account: Account, now: number) {
     window,
     value,
     stale,
-    tone: stale || value === null ? 'cached' : quotaTone(value),
+    tone: stale || value === null ? 'cached' : value <= lowQuotaThreshold ? 'low' : 'healthy',
   }
 }
 
@@ -114,6 +120,7 @@ export function AccountRail({
             >
               <span
                 className="rail-avatar"
+                data-depleted={value === 0 || undefined}
                 style={{ '--quota-angle': `${(value ?? 0) * 3.6}deg` } as CSSProperties}
               >
                 <span>{Array.from(account.alias)[0]?.toLocaleUpperCase() || '?'}</span>

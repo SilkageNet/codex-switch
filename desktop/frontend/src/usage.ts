@@ -20,7 +20,8 @@ export type Usage = {
     rateLimitResetCredits?: {
       availableCount: number
       credits?:
-        { status: string; resetType: string; expiresAt?: number | null; title?: string | null }[] | null
+        | { status: string; resetType: string; expiresAt?: number | null; title?: string | null }[]
+        | null
     } | null
   } | null
   tokenUsage?: {
@@ -60,6 +61,8 @@ export function windows(rate?: Rate | null) {
 export function remaining(window: Window) {
   return Math.max(0, Math.min(100, 100 - window.usedPercent))
 }
+
+export const lowQuotaThreshold = 30
 
 export function parseDate(value?: string) {
   return value && !value.startsWith('0001-') && Number.isFinite(Date.parse(value)) ? new Date(value) : null
