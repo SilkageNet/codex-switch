@@ -9,6 +9,9 @@ permissions:
   contents: read
 
 jobs:
+  desktop:
+    uses: ./.github/workflows/desktop.yml
+
   test:
     strategy:
       fail-fast: false

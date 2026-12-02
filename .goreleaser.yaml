@@ -51,6 +51,7 @@ changelog:
       - "^test:"
 
 release:
+  prerelease: auto
   github:
     owner: SilkageNet
     name: codex-switch

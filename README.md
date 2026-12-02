@@ -33,7 +33,19 @@ The threat model trusts the current operating-system user. It reduces accidental
 leaks, cross-user access, and unsafe writes; it cannot protect credentials from a
 malicious process already running as the same user.
 
-## Install from source
+## Desktop app
+
+Codex Switch shows the active quota, credits, reset windows, and token history
+alongside other saved accounts. Refresh one account or all accounts without
+selecting a different login. The menu bar or tray shows cached quota and opens
+the switch confirmation. The app and CLI use the same encrypted vault and
+local project recovery workflow.
+
+Desktop archives target macOS 13+ (Apple Silicon and Intel) and Windows x64
+with WebView2. See [desktop builds and setup](desktop/README.md). Linux and WSL
+use the CLI.
+
+## Install the CLI from source
 
 ```bash
 go install github.com/SilkageNet/codex-switch/cmd/codex-switch@latest

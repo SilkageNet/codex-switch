@@ -1,0 +1,57 @@
+name: Desktop
+
+on:
+  workflow_call:
+    inputs:
+      version:
+        type: string
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  desktop:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { runner: macos-latest, target: darwin_arm64 }
+          - { runner: macos-15-intel, target: darwin_amd64 }
+          - { runner: windows-latest, target: windows_amd64 }
+    runs-on: ${{ matrix.runner }}
+    defaults:
+      run:
+        working-directory: desktop
+    env:
+      CODEX_SWITCH_APP_VERSION: ${{ inputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: desktop/go.mod
+          cache-dependency-path: |
+            go.sum
+            desktop/go.sum
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: desktop/frontend/package-lock.json
+      - run: npm ci --ignore-scripts
+        working-directory: desktop/frontend
+      - run: npm test
+        working-directory: desktop/frontend
+      - run: node build.mjs
+      - name: Check generated bindings
+        shell: bash
+        run: |
+          git diff --exit-code -- frontend/bindings
+          test -z "$(git ls-files --others --exclude-standard frontend/bindings)"
+      - run: go vet ./...
+      - run: node package.mjs
+      - uses: actions/upload-artifact@v7
+        with:
+          name: desktop-${{ matrix.target }}
+          path: desktop/bin/codex-switch-desktop_*.zip
+          if-no-files-found: error

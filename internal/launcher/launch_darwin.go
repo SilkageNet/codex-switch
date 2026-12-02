@@ -2,8 +2,17 @@
 
 package launcher
 
-import "os/exec"
+import (
+	"context"
+	"os/exec"
+)
+
+var RequestQuit = requestQuit
+
+func requestQuit(ctx context.Context) error {
+	return exec.CommandContext(ctx, "/usr/bin/osascript", "-e", `if application id "com.openai.codex" is running then`, "-e", `tell application id "com.openai.codex" to quit`, "-e", "end if").Run()
+}
 
 func Codex() error {
-	return exec.Command("open", "-a", "ChatGPT").Start()
+	return exec.Command("open", "-b", "com.openai.codex").Run()
 }
