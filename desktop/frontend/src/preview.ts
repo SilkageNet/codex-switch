@@ -71,6 +71,18 @@ export const preview = {
       }
     return structuredClone(board)
   },
+  async Wake(id: string) {
+    if (board.accounts.find((item) => item.id === id)?.usage?.error) {
+      throw new Error('Sign in again to wake this account.')
+    }
+    return this.Refresh(id)
+  },
+  async AutoWakeEnabled() {
+    return localStorage.getItem('codex-switch.preview.auto-wake') === 'true'
+  },
+  async SetAutoWake(enabled: boolean) {
+    localStorage.setItem('codex-switch.preview.auto-wake', String(enabled))
+  },
   async Switch(id: string, quit: boolean) {
     if (!quit || simulatedQuitFailure) {
       simulatedQuitFailure = false

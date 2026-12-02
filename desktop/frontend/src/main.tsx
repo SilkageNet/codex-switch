@@ -17,6 +17,7 @@ import {
   RefreshCw,
   Settings2,
   X,
+  Zap,
 } from 'lucide-react'
 import { Events } from '@wailsio/runtime'
 import { DesktopService } from '../bindings/github.com/SilkageNet/codex-switch/desktop'
@@ -28,11 +29,11 @@ import { AccountRail } from './AccountRail'
 import { AccountForm } from './AccountForm'
 import { PreferencesPanel } from './PreferencesPanel'
 import { readPreferences, resolveLanguage, savePreferences, type Preferences } from './preferences'
-import { accountForPage, type Page } from './navigation'
+import { accountForPage, activeAccountFirst, type Page } from './navigation'
 import './style.css'
 
 type Sheet = {
-  kind: 'add' | 'import' | 'setup' | 'switch' | 'reconnect'
+  kind: 'add' | 'import' | 'setup' | 'switch' | 'reconnect' | 'wake'
   id?: string
   needsExit?: boolean
 }
@@ -40,6 +41,9 @@ type SwitchReply = { status: string; message?: string }
 type Backend = {
   Dashboard(): Promise<Board>
   Refresh(id: string): Promise<Board>
+  Wake(id: string): Promise<Board>
+  AutoWakeEnabled(): Promise<boolean>
+  SetAutoWake(enabled: boolean): Promise<void>
   Switch(id: string, quit: boolean): Promise<SwitchReply>
   Login(alias: string, id: string): Promise<void> & { cancel?: () => void }
   Import(alias: string): Promise<void>
@@ -54,6 +58,10 @@ const nativeBackend: Backend = {
   },
   Refresh: async (id) => {
     const view = await DesktopService.Refresh(id)
+    return { ...view, accounts: view.accounts ?? [] }
+  },
+  Wake: async (id) => {
+    const view = await DesktopService.Wake(id)
     return { ...view, accounts: view.accounts ?? [] }
   },
 }
@@ -121,6 +129,9 @@ function App() {
   const panel = useRef<HTMLDivElement>(null)
   const hoverTimer = useRef<number | undefined>(undefined)
   const [preferences, setPreferences] = useState(initialPreferences)
+  const [autoWake, setAutoWake] = useState<boolean>()
+  const [autoWakeSaving, setAutoWakeSaving] = useState(false)
+  const [autoWakeError, setAutoWakeError] = useState('')
   const [language, updateLanguage] = useState(initialLanguage)
   const preferenceSequence = useRef(0)
   const [busy, setBusy] = useState('')
@@ -137,7 +148,7 @@ function App() {
   const showOverview = !showSettings && !showAccountForm && !hovered &&
     (page.kind === 'overview' || (page.kind === 'current' && !board?.accounts.some((account) => account.active)))
   const showAccountDetails = !showSettings && !showAccountForm && !showOverview
-  const sheetLocked = sheetOpen && (busy === 'switch' || busy === 'login' || busy === 'setup')
+  const sheetLocked = sheetOpen && (busy === 'switch' || busy === 'login' || busy === 'setup' || busy === 'wake')
 
   useLayoutEffect(() => {
     panel.current?.focus({ preventScroll: true })
@@ -148,6 +159,23 @@ function App() {
     returnFocus.current?.focus({ preventScroll: true })
     returnFocus.current = null
   }, [sheetOpen])
+
+  useEffect(() => {
+    void backend.AutoWakeEnabled().then(setAutoWake).catch((error) => setAutoWakeError(errorText(error)))
+  }, [])
+
+  async function changeAutoWake(value: boolean) {
+    setAutoWakeSaving(true)
+    setAutoWakeError('')
+    try {
+      await backend.SetAutoWake(value)
+      setAutoWake(value)
+    } catch (error) {
+      setAutoWakeError(errorText(error))
+    } finally {
+      setAutoWakeSaving(false)
+    }
+  }
 
   function changePreferences(next: Preferences) {
     savePreferences(next)
@@ -312,7 +340,7 @@ function App() {
     })
   }
 
-  const accounts = board?.accounts ?? []
+  const accounts = activeAccountFirst(board?.accounts ?? [])
   const selected = accountForPage(accounts, page)
   const viewed = showAccountDetails
     ? (accounts.find((account) => account.id === hovered) ?? selected)
@@ -322,6 +350,14 @@ function App() {
   const ambiguous = board?.liveState === 'ambiguous'
   const snapshot = parseDate(viewed?.usage?.fetchedAt)
   const updated = snapshot ? t(`Updated ${age(snapshot, now)}`, `更新于${age(snapshot, now)}`) : undefined
+
+  async function submitWake() {
+    if (!target) return
+    await action('wake', async () => {
+      commit(await backend.Wake(target.id))
+      closeSheet()
+    }, true)
+  }
 
   async function submitSwitch(requestQuit: boolean) {
     if (!target) return
@@ -473,7 +509,9 @@ function App() {
                   ? t(`Switch to ${target.alias}?`, `切换到 ${target.alias}？`)
                   : sheet.kind === 'reconnect'
                     ? t('Reconnect account', '重新授权')
-                    : t('Enable account switching', '启用账号切换')
+                    : sheet.kind === 'wake'
+                      ? t('Wake account', '唤醒账号')
+                      : t('Enable account switching', '启用账号切换')
               }
             >
               {actionError && (
@@ -513,6 +551,17 @@ function App() {
                           : sheet.needsExit
                             ? t('Retry switch', '重试切换')
                             : t('Confirm switch', '确认切换')}
+                    </button>
+                  </div>
+                </>
+              )}
+              {sheet.kind === 'wake' && (
+                <>
+                  <p>{t('Start an idle window with one request. Uses a small amount of quota.', '发送一次请求以启动空闲窗口，会消耗少量额度。')}</p>
+                  <div className="action-buttons">
+                    <button className="button primary" disabled={!!busy} onClick={() => void submitWake()}>
+                      {busy === 'wake' ? <LoaderCircle size={14} className="spin" /> : <Zap size={14} />}
+                      {busy === 'wake' ? t('Waking…', '正在唤醒…') : t('Wake', '唤醒')}
                     </button>
                   </div>
                 </>
@@ -605,6 +654,10 @@ function App() {
             <PreferencesPanel
               value={preferences}
               change={changePreferences}
+              autoWake={autoWake}
+              autoWakeSaving={autoWakeSaving}
+              autoWakeError={autoWakeError}
+              changeAutoWake={(value) => void changeAutoWake(value)}
               busy={!!busy}
               quit={() => {
                 if (!isPreview) void DesktopService.QuitApp()
@@ -681,7 +734,11 @@ function App() {
                     </div>
                   )}
                   {viewed ? (
-                    <UsageHUD key={viewed.id} account={viewed} now={now} range={tokenRange} />
+                    <UsageHUD key={viewed.id} account={viewed} now={now} range={tokenRange}
+                      wakeDisabled={!board.codexBinary || !!busy}
+                      wakeOpen={sheet?.kind === 'wake'}
+                      wake={() => sheet?.kind === 'wake' ? closeSheet() : open({ kind: 'wake', id: viewed.id })}
+                    />
                   ) : (
                     <Overview accounts={accounts} now={now} range={tokenRange} select={(id) => navigate({ kind: 'account', id })} />
                   )}

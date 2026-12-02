@@ -464,7 +464,7 @@ func newAccountWakeCommand(options *Options) *cobra.Command {
 		Aliases: []string{"start-window"},
 		Short:   "Send one minimal Codex request to start an idle usage window",
 		Args:    cobra.ExactArgs(1),
-		RunE: func(_ *cobra.Command, args []string) error {
+		RunE: func(cmd *cobra.Command, args []string) error {
 			runtime, err := options.loadRuntime(false)
 			if err != nil {
 				return err
@@ -477,13 +477,8 @@ func newAccountWakeCommand(options *Options) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			results, err := runtime.wakeService(options.Version).Refresh(context.Background(), []string{profile.ID})
-			if err != nil {
-				return err
-			}
-			result := results[profile.ID]
-			if result.Error != "" {
-				return fmt.Errorf("wake request for %q failed: %s", profile.Alias, result.Error)
+			if err := runtime.wakeAccount(cmd.Context(), options.Version, profile.ID); err != nil {
+				return fmt.Errorf("wake request for %q failed: %w", profile.Alias, err)
 			}
 			data, err = runtime.manager.Load()
 			if err != nil {
@@ -1152,6 +1147,17 @@ func (runtime runtimeState) usageService(version string) accountusage.Service {
 			ClientVersion: version,
 		},
 	}
+}
+
+func (runtime runtimeState) wakeAccount(ctx context.Context, version, id string) error {
+	results, err := runtime.wakeService(version).Refresh(ctx, []string{id})
+	if err != nil {
+		return err
+	}
+	if result := results[id]; result.Error != "" {
+		return errors.New(result.Error)
+	}
+	return nil
 }
 
 func (runtime runtimeState) wakeService(version string) accountusage.Service {

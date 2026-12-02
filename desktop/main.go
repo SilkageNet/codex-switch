@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"path/filepath"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -39,6 +40,7 @@ type DesktopService struct {
 	hideWindow    func()
 	quitApp       func()
 	trayAnchor    atomic.Int32
+	autoWake      *autoWake
 }
 
 func (service *DesktopService) TrayAnchor() int { return int(service.trayAnchor.Load()) }
@@ -78,6 +80,27 @@ func (service *DesktopService) Refresh(ctx context.Context, id string) (core.Das
 	return view, err
 }
 
+func (service *DesktopService) Wake(ctx context.Context, id string) (core.Dashboard, error) {
+	var view core.Dashboard
+	err := service.run(func() error {
+		var err error
+		view, err = service.options.DesktopWake(ctx, id)
+		if err == nil {
+			service.updateTray(view)
+		}
+		return err
+	})
+	return view, err
+}
+
+func (service *DesktopService) AutoWakeEnabled() bool {
+	return service.autoWake.enabled()
+}
+
+func (service *DesktopService) SetAutoWake(enabled bool) error {
+	return service.autoWake.setEnabled(enabled)
+}
+
 func (service *DesktopService) Switch(ctx context.Context, id string, requestQuit bool) (core.DesktopSwitch, error) {
 	var result core.DesktopSwitch
 	err := service.run(func() error {
@@ -115,7 +138,11 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	service := &DesktopService{options: core.Options{Version: version}}
+	wakeSettings, err := loadAutoWake(filepath.Join(paths.Root, "desktop-wake.v1.json"))
+	if err != nil {
+		log.Printf("load auto wake settings: %v", err)
+	}
+	service := &DesktopService{options: core.Options{Version: version}, autoWake: wakeSettings}
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	var visibilityEpoch atomic.Uint64

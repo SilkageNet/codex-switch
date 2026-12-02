@@ -206,6 +206,18 @@ func (options Options) desktopRefresh(ctx context.Context, id string, background
 	return options.DesktopDashboard()
 }
 
+// DesktopWake sends the same isolated request as the CLI wake command.
+func (options Options) DesktopWake(ctx context.Context, id string) (Dashboard, error) {
+	runtime, err := options.loadRuntime(false)
+	if err != nil {
+		return Dashboard{}, err
+	}
+	if err := runtime.wakeAccount(ctx, options.Version, id); err != nil {
+		return Dashboard{}, err
+	}
+	return options.DesktopDashboard()
+}
+
 func (options Options) DesktopImport(alias string) error {
 	alias = strings.TrimSpace(alias)
 	if err := vault.ValidateAlias(alias); err != nil {

@@ -16,6 +16,13 @@ The macOS menu bar shows the current login's tightest remaining quota as a bar
 and percentage. On Windows, a ring wraps the tray logo and its tooltip shows
 the exact value. Settings includes theme, language, and Quit.
 
+The lightning button in an account's quota section runs the same isolated
+request as `codex-switch account wake`. It can start a waiting Codex quota
+window and uses a small amount of usage. Enable Auto Wake in Settings to
+send at most one request per account after a detected reset. It only runs
+while Codex Switch is open, checks the main quota again first, and leaves
+existing countdowns alone. Auto Wake is off by default.
+
 The app reads the CLI's vault and usage cache. Existing users can open the app
 directly. To get started with a new vault, add an account through the official
 browser sign-in or import the current Codex file-based login. The setup action

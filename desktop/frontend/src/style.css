@@ -328,6 +328,49 @@ button:disabled {
   outline: 2px solid var(--focus);
   outline-offset: -1px;
 }
+.auto-wake-row {
+  position: relative;
+  grid-template-columns: minmax(0, 1fr) auto;
+  min-height: 48px;
+  cursor: pointer;
+}
+.auto-wake-row small {
+  display: block;
+  color: var(--muted);
+  font-size: 10px;
+}
+.preference-toggle {
+  display: flex;
+  align-items: center;
+  width: 29px;
+  height: 16px;
+  padding: 2px;
+  border: 1px solid var(--frame);
+  border-radius: 999px;
+  background: var(--rail);
+}
+.preference-toggle::before {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--muted);
+  content: '';
+}
+.auto-wake-row input:checked + .preference-toggle {
+  justify-content: flex-end;
+  border-color: var(--signal);
+  background: var(--selection);
+}
+.auto-wake-row input:checked + .preference-toggle::before {
+  background: var(--signal);
+}
+.auto-wake-row input:focus-visible + .preference-toggle {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+.auto-wake-row input:disabled + .preference-toggle {
+  opacity: .45;
+}
 .preferences-footer {
   display: flex;
   flex: none;
@@ -554,6 +597,21 @@ main {
   flex-shrink: 0;
 }
 
+.quota-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 25px;
+}
+.wake-button {
+  width: 24px;
+  height: 24px;
+  margin-inline-start: auto;
+}
+.wake-button[aria-expanded='true'] {
+  background: var(--selection);
+  color: var(--text);
+}
 .account-credits {
   display: flex;
   align-items: center;

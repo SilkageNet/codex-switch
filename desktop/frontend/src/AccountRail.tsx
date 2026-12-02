@@ -54,7 +54,7 @@ export function AccountRail({
     const bottom = top + item.offsetHeight
     if (top < viewport.scrollTop) viewport.scrollTop = top
     if (bottom > viewport.scrollTop + viewport.clientHeight) viewport.scrollTop = bottom - viewport.clientHeight
-  }, [scrollTo, accounts.length, openings])
+  }, [scrollTo, accounts[0]?.id, accounts.length, openings])
   return (
     <aside className="account-rail" aria-label={t('Navigation', '导航')}>
       <button
