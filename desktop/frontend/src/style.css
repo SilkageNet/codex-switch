@@ -272,38 +272,68 @@ button:disabled {
 }
 
 .preferences-panel {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
   min-height: 0;
   overflow: auto;
-  padding: 0 15px 9px;
+  padding: 0 15px 11px;
   animation: change-account 160ms ease-out both;
 }
 .preference-row {
-  display: flex;
+  display: grid;
+  flex: none;
+  grid-template-columns: minmax(max-content, 1fr) minmax(0, 172px);
   align-items: center;
-  justify-content: space-between;
-  min-height: 40px;
+  min-height: 43px;
   gap: 10px;
+}
+.preference-row + .preference-row {
   border-top: 1px solid var(--rule);
 }
-.preference-row select {
-  min-width: 108px;
-  padding: 4px 6px;
+.preference-options {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 2px;
+  padding: 2px;
   border: 1px solid var(--border);
-  border-radius: 5px;
-  background: var(--background);
-  color: var(--text);
-  font: inherit;
+  border-radius: 7px;
+  background: var(--rail);
 }
-.preference-row select:focus-visible {
-  outline: 2px solid var(--focus);
-  outline-offset: 1px;
-}
-.preference-row input {
-  accent-color: var(--signal);
+.preference-options label {
+  position: relative;
   cursor: pointer;
 }
-.preference-quit {
-  margin-inline-start: auto;
+.preference-options label > span {
+  display: grid;
+  min-height: 24px;
+  place-items: center;
+  padding: 0 2px;
+  border-radius: 4px;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.15;
+  text-align: center;
+}
+.preference-options label:hover > span {
+  background: var(--hover);
+  color: var(--text);
+}
+.preference-options input:checked + span {
+  background: var(--selection);
+  color: var(--text);
+  font-weight: 620;
+}
+.preference-options input:focus-visible + span {
+  outline: 2px solid var(--focus);
+  outline-offset: -1px;
+}
+.preferences-footer {
+  display: flex;
+  flex: none;
+  justify-content: flex-end;
+  margin-block-start: auto;
+  padding-block-start: 12px;
 }
 button svg {
   flex-shrink: 0;
