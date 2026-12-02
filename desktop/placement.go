@@ -31,6 +31,8 @@ func hudSize(mode string, accountCount int) (width, height, railHeight int) {
 		return 576 + 2*hudInset, max(372+2*hudInset, railHeight), railHeight
 	case "settings":
 		return 432 + 2*hudInset, max(174+2*hudInset, railHeight), railHeight
+	case "account-form":
+		return 432 + 2*hudInset, max(218+2*hudInset, railHeight), railHeight
 	default:
 		return railWindowWidth, railHeight, railHeight
 	}

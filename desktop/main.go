@@ -26,6 +26,7 @@ var version = "dev"
 func init() {
 	application.RegisterEvent[string]("account-selected")
 	application.RegisterEvent[application.Void]("refresh-all-requested")
+	application.RegisterEvent[string]("management-requested")
 	application.RegisterEvent[application.Void]("usage-updated")
 }
 
@@ -201,27 +202,36 @@ func main() {
 			return en
 		}
 		menu.Add(label("Open Codex Switch", "打开 Codex Switch")).OnClick(func(*application.Context) { show() })
-		menu.Add(label("Hide window", "隐藏窗口")).OnClick(func(*application.Context) { w.Hide() })
+		menu.Add(label("Add account…", "添加账号…")).OnClick(func(*application.Context) {
+			show()
+			w.EmitEvent("management-requested", "add")
+		})
+		menu.Add(label("Settings…", "设置…")).OnClick(func(*application.Context) {
+			show()
+			w.EmitEvent("management-requested", "settings")
+		})
 		if len(view.Accounts) > 0 {
+			menu.AddSeparator()
+			accounts := menu.AddSubmenu(label("Accounts", "账号"))
+			for _, account := range view.Accounts {
+				accountLabel := core.DesktopTraySummary(account, chinese)
+				if account.Active {
+					tooltip += " · " + accountLabel
+					accountLabel = "✓  " + accountLabel
+				}
+				accounts.Add(accountLabel).OnClick(func(*application.Context) {
+					show()
+					w.EmitEvent("account-selected", account.ID)
+				})
+			}
 			menu.Add(label("Refresh all accounts", "刷新所有账号")).OnClick(func(*application.Context) {
 				show()
 				w.EmitEvent("refresh-all-requested")
 			})
-			menu.AddSeparator()
-		}
-		for _, account := range view.Accounts {
-			label := core.DesktopTraySummary(account, chinese)
-			if account.Active {
-				tooltip += " · " + label
-				label = "✓  " + label
-			}
-			menu.Add(label).OnClick(func(*application.Context) {
-				show()
-				w.EmitEvent("account-selected", account.ID)
-			})
 		}
 		tray.SetTooltip(tooltip)
 		menu.AddSeparator()
+		menu.Add(label("Hide window", "隐藏窗口")).OnClick(func(*application.Context) { w.Hide() })
 		menu.Add(label("Quit Codex Switch", "退出 Codex Switch")).OnClick(func(*application.Context) { app.Quit() })
 		tray.SetMenu(menu)
 	}

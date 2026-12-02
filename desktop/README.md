@@ -13,8 +13,10 @@ account from its details or refresh all accounts from the native menu.
 
 Click the menu bar or tray icon to bring the window forward. Click it again
 while the window has focus to hide it, or use Hide window from the right-click
-menu. Settings in the rail let you choose the language and appearance and opt
-in to keeping the window on top. Preferences are saved on this device.
+menu. That menu also opens Add account, Settings and the Accounts submenu.
+The plus button in the rail opens the same add form, with browser sign-in and
+import options. Settings let you choose the language and appearance and opt in
+to keeping the window on top. Preferences are saved on this device.
 
 The app reads the CLI's vault and usage cache. Existing users can open the app
 directly. To get started with a new vault, add an account through the official

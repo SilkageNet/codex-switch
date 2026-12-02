@@ -25,6 +25,7 @@ import { age, setLanguage, t } from './format'
 import { parseDate, type Board } from './usage'
 import { UsageHUD } from './UsageHUD'
 import { AccountRail } from './AccountRail'
+import { AccountForm } from './AccountForm'
 import { PreferencesPanel } from './PreferencesPanel'
 import { readPreferences, resolveLanguage, savePreferences, type Preferences } from './preferences'
 import { collapsed, closingDuration, hoverDelay, hudMode, leaveDelay, updateHUD } from './hudState'
@@ -91,8 +92,7 @@ function InlineAction({
 }) {
   const panel = useRef<HTMLElement>(null)
   useEffect(() => {
-    const initialFocus = panel.current?.querySelector<HTMLElement>('[data-initial-focus]') ?? panel.current
-    initialFocus?.focus({ preventScroll: true })
+    panel.current?.focus({ preventScroll: true })
   }, [])
   return (
     <section className="inline-action" ref={panel} tabIndex={-1} aria-label={title}>
@@ -134,7 +134,10 @@ function App() {
   const read = useRef(0)
   const boardRef = useRef<Board>(null)
   const returnFocus = useRef<HTMLElement>(null)
+  const formReturn = useRef<'rail' | 'settings' | null>(null)
   const sheetOpen = sheet !== null
+  const showAccountForm = sheet?.kind === 'add' || sheet?.kind === 'import'
+  const showAccountDetails = !showSettings && !showAccountForm
   const sheetLocked = sheetOpen && (busy === 'switch' || busy === 'login' || busy === 'setup')
 
   useEffect(() => {
@@ -142,6 +145,13 @@ function App() {
     returnFocus.current?.focus({ preventScroll: true })
     returnFocus.current = null
   }, [sheetOpen])
+
+  useEffect(() => {
+    if (mode === 'collapsed' && showAccountForm && formReturn.current === 'rail') {
+      formReturn.current = null
+      setSheet(null)
+    }
+  }, [mode, showAccountForm])
 
   function changePreferences(next: Preferences) {
     savePreferences(next)
@@ -185,7 +195,10 @@ function App() {
   }
   function open(next: Sheet) {
     if (!sheet && document.activeElement instanceof HTMLElement) returnFocus.current = document.activeElement
-    if (mode === 'preview') dispatchHUD({ type: 'select', id: 'id' in hud ? hud.id : null })
+    if (!showAccountForm && (next.kind === 'add' || next.kind === 'import')) {
+      formReturn.current = showSettings ? 'settings' : hud.phase === 'pinned' ? null : 'rail'
+    }
+    if (hud.phase !== 'pinned') dispatchHUD({ type: 'select', id: 'id' in hud ? hud.id : null })
     setSettingsOpen(false)
     setAlias('')
     setActionError('')
@@ -193,8 +206,23 @@ function App() {
   }
   function closeSheet(restoreFocus = true) {
     if (!restoreFocus) returnFocus.current = null
+    if (restoreFocus && showAccountForm && formReturn.current === 'rail') {
+      dispatchHUD({ type: 'collapse' })
+      return
+    }
+    if (restoreFocus && showAccountForm && formReturn.current === 'settings') setSettingsOpen(true)
+    formReturn.current = null
     setSheet(null)
   }
+  const showManagementFromTray = useEffectEvent((entry: string) => {
+    if (op.current) return
+    if (entry === 'add') open({ kind: 'add' })
+    if (entry === 'settings') {
+      closeSheet(false)
+      setSettingsOpen(true)
+      dispatchHUD({ type: 'select', id: null })
+    }
+  })
   const refreshFromTray = useEffectEvent(() => {
     if (op.current) return
     closeSheet(false)
@@ -203,7 +231,6 @@ function App() {
     void refresh()
   })
   useEffect(() => {
-    if (isPreview) return
     const disposeSelection = Events.On('account-selected', (event) => {
       const account = boardRef.current?.accounts.find((item) => item.id === event.data)
       if (account && !op.current) {
@@ -213,12 +240,14 @@ function App() {
       }
     })
     const disposeRefresh = Events.On('refresh-all-requested', () => refreshFromTray())
+    const disposeManagement = Events.On('management-requested', (event) => showManagementFromTray(event.data))
     const disposeBackground = Events.On('usage-updated', () => {
       if (!op.current) void load()
     })
     return () => {
       disposeSelection()
       disposeRefresh()
+      disposeManagement()
       disposeBackground()
     }
   }, [])
@@ -238,7 +267,8 @@ function App() {
     return () => window.clearTimeout(timer)
   }, [hud])
   const accountCount = board?.accounts.length ?? 0
-  const frameMode = mode === 'collapsed' ? mode : mode === 'pinned' && settingsOpen ? 'settings' : 'detail'
+  const frameMode =
+    mode === 'collapsed' ? mode : showAccountForm ? 'account-form' : showSettings ? 'settings' : 'detail'
   useEffect(() => {
     if (isPreview) return
     const sequence = ++frameSequence.current
@@ -302,11 +332,6 @@ function App() {
     accounts.find((account) => account.id === selected) ??
     accounts.find((account) => account.active) ??
     accounts[0]
-  const openAdd = () => {
-    setSettingsOpen(false)
-    dispatchHUD({ type: 'select', id: selected })
-    open({ kind: 'add' })
-  }
   const target = board?.accounts.find((account) => account.id === sheet?.id)
   const unmanaged = board?.liveState === 'unmanaged'
   const ambiguous = board?.liveState === 'ambiguous'
@@ -376,7 +401,7 @@ function App() {
       <AccountRail
         accounts={accounts}
         disabled={sheetLocked}
-        selected={mode === 'collapsed' || (mode === 'pinned' && settingsOpen) ? null : viewed?.id}
+        selected={mode === 'collapsed' || !showAccountDetails ? null : viewed?.id}
         now={now}
         enter={() => dispatchHUD({ type: 'enter' })}
         leave={() => dispatchHUD({ type: 'leave' })}
@@ -387,7 +412,7 @@ function App() {
           setSettingsOpen(false)
           dispatchHUD({ type: 'select', id, toggle: !showSettings && !sheetOpen })
         }}
-        add={openAdd}
+        add={() => open({ kind: 'add' })}
         settingsOpen={settingsOpen && mode === 'pinned'}
         settings={() => {
           closeSheet(false)
@@ -400,7 +425,7 @@ function App() {
       />
       {mode !== 'collapsed' && (mode === 'pinned' || viewed) && (
         <div
-          className={`hud-panel detail-panel${showSettings ? ' settings-view' : ''}${hud.phase === 'closing' ? ' panel-closing' : ''}`}
+          className={`hud-panel detail-panel${showAccountDetails ? '' : ' compact-panel'}${hud.phase === 'closing' ? ' panel-closing' : ''}`}
           onPointerEnter={() => dispatchHUD({ type: 'enter' })}
           onPointerLeave={() => dispatchHUD({ type: 'leave' })}
           onFocusCapture={() => dispatchHUD({ type: 'enter' })}
@@ -409,14 +434,18 @@ function App() {
           }}
         >
           <header className="detail-heading" data-window-drag>
-            <h1 title={showSettings ? undefined : viewed?.alias}>
-              {showSettings ? t('Settings', '设置') : (viewed?.alias ?? t('Accounts', '账号'))}
+            <h1 title={showAccountDetails ? viewed?.alias : undefined}>
+              {showAccountForm
+                ? t('Add account', '添加账号')
+                : showSettings
+                  ? t('Settings', '设置')
+                  : (viewed?.alias ?? t('Accounts', '账号'))}
             </h1>
-            {!showSettings && viewed?.usage?.planType && (
+            {showAccountDetails && viewed?.usage?.planType && (
               <span className="plan">{viewed.usage.planType}</span>
             )}
             <div className="detail-actions">
-              {!showSettings && snapshot && (
+              {showAccountDetails && snapshot && (
                 <time
                   className="snapshot-time"
                   title={t(`Updated ${age(snapshot, now)}`, `更新于${age(snapshot, now)}`)}
@@ -426,7 +455,7 @@ function App() {
                   <Clock3 size={12} aria-hidden />
                 </time>
               )}
-              {!showSettings && viewed && (
+              {showAccountDetails && viewed && (
                 <button
                   className="icon-button"
                   title={t('Refresh account', '刷新此账号')}
@@ -437,7 +466,7 @@ function App() {
                   <RefreshCw size={14} className={busy === viewed.id || busy === 'refresh' ? 'spin' : ''} />
                 </button>
               )}
-              {!showSettings && viewed && (
+              {showAccountDetails && viewed && (
                 <button
                   className="icon-button"
                   title={t('Reconnect', '重新授权')}
@@ -451,7 +480,7 @@ function App() {
                   <KeyRound size={15} />
                 </button>
               )}
-              {!showSettings && viewed && !viewed.active && (
+              {showAccountDetails && viewed && !viewed.active && (
                 <button
                   className="icon-button"
                   title={t('Switch account', '切换账号')}
@@ -467,19 +496,22 @@ function App() {
               )}
               <button
                 className="icon-button"
-                title={t('Collapse', '收起详情')}
-                aria-label={t('Collapse', '收起详情')}
+                title={showAccountForm ? t('Close', '关闭') : t('Collapse', '收起详情')}
+                aria-label={showAccountForm ? t('Close', '关闭') : t('Collapse', '收起详情')}
                 disabled={sheetLocked}
                 onClick={() => {
-                  closeSheet(false)
-                  dispatchHUD({ type: 'collapse' })
+                  if (showAccountForm) closeSheet()
+                  else {
+                    closeSheet(false)
+                    dispatchHUD({ type: 'collapse' })
+                  }
                 }}
               >
                 <X size={16} />
               </button>
             </div>
           </header>
-          {sheet && (
+          {sheet && !showAccountForm && (
             <InlineAction
               key={sheet.kind}
               locked={sheetLocked}
@@ -489,11 +521,7 @@ function App() {
                   ? t(`Switch to ${target.alias}?`, `切换到 ${target.alias}？`)
                   : sheet.kind === 'reconnect'
                     ? t('Reconnect account', '重新授权')
-                    : sheet.kind === 'import'
-                      ? t('Import current login', '导入当前登录')
-                      : sheet.kind === 'setup'
-                        ? t('Enable account switching', '启用账号切换')
-                        : t('Add account', '添加账号')
+                    : t('Enable account switching', '启用账号切换')
               }
             >
               {actionError && (
@@ -567,44 +595,22 @@ function App() {
                   </div>
                 </>
               )}
-              {['add', 'import', 'reconnect'].includes(sheet.kind) && (
+              {sheet.kind === 'reconnect' && (
                 <form onSubmit={submitAccount}>
-                  {sheet.kind === 'reconnect' ? (
-                    <p>
-                      {t(
-                        `Sign in to ${target?.email || target?.alias || 'this account'} in your browser.`,
-                        `请在浏览器登录 ${target?.email || target?.alias || '该账号'}。`,
-                      )}
-                    </p>
-                  ) : (
-                    <label className="form-field">
-                      {t('Account name', '账号别名')}
-                      <input
-                        value={alias}
-                        onChange={(event) => setAlias(event.target.value)}
-                        placeholder={t('e.g. Personal', '例如：个人')}
-                        data-initial-focus
-                        maxLength={64}
-                        required
-                        disabled={!!busy}
-                      />
-                    </label>
-                  )}
-                  {busy === 'login' && sheet.kind !== 'import' && (
+                  <p>
+                    {t(
+                      `Sign in to ${target?.email || target?.alias || 'this account'} in your browser.`,
+                      `请在浏览器登录 ${target?.email || target?.alias || '该账号'}。`,
+                    )}
+                  </p>
+                  {busy === 'login' && (
                     <p role="status">
                       {t('Waiting for you to finish in your browser…', '等待你在浏览器完成授权…')}
                     </p>
                   )}
-                  {sheet.kind !== 'import' && board?.executableError && (
-                    <p className="detail-error">{board.executableError}</p>
-                  )}
+                  {board?.executableError && <p className="detail-error">{board.executableError}</p>}
                   <div className="action-buttons">
-                    {sheet.kind === 'add' && !busy && (
-                      <button type="button" className="button quiet" onClick={() => open({ kind: 'import' })}>
-                        {t('Import current', '导入当前账号')}
-                      </button>
-                    )}
-                    {busy === 'login' && sheet.kind !== 'import' && (
+                    {busy === 'login' && (
                       <button
                         type="button"
                         className="button quiet"
@@ -615,20 +621,35 @@ function App() {
                     )}
                     <button
                       className="button primary"
-                      disabled={!!busy || (sheet.kind !== 'import' && !!board?.executableError)}
+                      disabled={!!busy || !!board?.executableError}
                       type="submit"
                     >
                       {busy && <RefreshCw size={16} className="spin" />}
-                      {sheet.kind === 'import'
-                        ? t('Import', '导入')
-                        : t('Continue in browser', '在浏览器继续')}
+                      {t('Continue in browser', '在浏览器继续')}
                     </button>
                   </div>
                 </form>
               )}
             </InlineAction>
           )}
-          {showSettings ? (
+          {showAccountForm ? (
+            <AccountForm
+              importing={sheet.kind === 'import'}
+              alias={alias}
+              busy={!!busy}
+              submitting={busy === 'login'}
+              error={actionError || (sheet.kind === 'add' ? board?.executableError : undefined)}
+              signInBlocked={sheet.kind === 'add' && !!board?.executableError}
+              choose={(importing) => {
+                if (importing === (sheet.kind === 'import')) return
+                setSheet({ kind: importing ? 'import' : 'add' })
+                setActionError('')
+              }}
+              changeAlias={setAlias}
+              submit={submitAccount}
+              cancelLogin={() => login.current?.cancel?.()}
+            />
+          ) : showSettings ? (
             <PreferencesPanel value={preferences} change={changePreferences} />
           ) : (
             <main>
