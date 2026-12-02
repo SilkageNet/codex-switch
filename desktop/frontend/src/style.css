@@ -6,6 +6,9 @@
     'PingFang SC',
     sans-serif;
   color-scheme: dark;
+  --hud-inset: 2px;
+  --hud-width: calc(100vw - 2 * var(--hud-inset));
+  --hud-height: calc(100dvh - 2 * var(--hud-inset));
   --surface: #131718;
   --background: #1d2223;
   --hover: #252d2d;
@@ -22,7 +25,6 @@
   --button: #b5dfce;
   --button-text: #17271f;
   --frame: #424b48;
-  --panel: #131718f5;
   --panel-glint: #222b29e8;
   --rule: #ffffff13;
   --selection: #b2e8cc13;
@@ -59,7 +61,6 @@
   --button: #286d53;
   --button-text: #f7fbf8;
   --frame: #aabeb1;
-  --panel: #f6f8f7f7;
   --panel-glint: #e9f0ece8;
   --rule: #32574124;
   --selection: #4b91661b;
@@ -84,26 +85,27 @@ body {
 #root {
   height: 100dvh;
   overflow: hidden;
+  padding: var(--hud-inset);
 }
 .hud-shell {
   display: flex;
   align-items: flex-start;
   width: fit-content;
-  max-width: 100vw;
+  max-width: var(--hud-width);
   gap: 8px;
-  max-height: 100dvh;
+  max-height: var(--hud-height);
 }
 .account-rail,
 .hud-panel {
   border: 1px solid var(--frame);
-  background: linear-gradient(145deg, var(--panel-glint) 0%, transparent 40%), var(--panel);
+  background: linear-gradient(145deg, var(--panel-glint) 0%, transparent 40%), var(--surface);
 }
 .account-rail {
   flex: 0 0 124px;
   display: flex;
   flex-direction: column;
   width: 124px;
-  max-height: 100dvh;
+  max-height: var(--hud-height);
   overflow: hidden;
   border-radius: 13px;
 }
@@ -216,7 +218,7 @@ body {
 }
 .hud-panel {
   min-width: 0;
-  max-height: 100dvh;
+  max-height: var(--hud-height);
   border-radius: 16px;
   overflow: hidden;
   transform-origin: left top;
@@ -224,12 +226,12 @@ body {
 }
 .preview-panel {
   width: 224px;
-  max-width: calc(100vw - 132px);
+  max-width: calc(var(--hud-width) - 132px);
   overflow: auto;
 }
 .detail-panel {
   width: 444px;
-  max-width: calc(100vw - 132px);
+  max-width: calc(var(--hud-width) - 132px);
   display: flex;
   flex-direction: column;
 }

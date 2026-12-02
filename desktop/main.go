@@ -144,8 +144,10 @@ func main() {
 		},
 		Mac: application.MacOptions{ApplicationShouldTerminateAfterLastWindowClosed: false},
 	})
+	// Match the CSS inset so the native frame leaves room for the rounded borders.
+	const hudInset = 2
 	w := app.Window.NewWithOptions(application.WebviewWindowOptions{
-		Name: "main", Title: "Codex Switch", URL: "/", Width: 124, Height: 28,
+		Name: "main", Title: "Codex Switch", URL: "/", Width: 124 + 2*hudInset, Height: 28 + 2*hudInset,
 		Frameless: true, DisableResize: true,
 		BackgroundType: application.BackgroundTypeTransparent,
 		Mac: application.MacWindow{
@@ -164,6 +166,8 @@ func main() {
 		case "pinned":
 			width, height = 576, max(height, 372)
 		}
+		width += 2 * hudInset
+		height += 2 * hudInset
 		screen := app.Screen.GetPrimary()
 		if screen == nil {
 			w.SetSize(width, height)
