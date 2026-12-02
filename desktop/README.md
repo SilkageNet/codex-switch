@@ -1,9 +1,10 @@
 # Codex Switch desktop
 
-Click the menu bar or tray icon to see the current account's remaining quota
-and token usage. Select a saved account to inspect it. Refresh updates the
-selected account; Switch opens a confirmation and may ask you to quit Codex.
-Right-click the icon for the native menu, including cached quota and Quit.
+The account rail sits at the left edge of the primary screen. Hover an account
+to preview cached quotas and reset times. Click to pin its details, or press
+Escape to collapse them. Refresh updates the selected account; Switch opens a
+confirmation and may ask you to quit Codex. The menu bar or tray icon toggles
+the rail. Right-click it for the native menu, including cached quota and Quit.
 
 The app reads the CLI's vault and usage cache. Existing users can open the app
 directly. To get started with a new vault, add an account through the official

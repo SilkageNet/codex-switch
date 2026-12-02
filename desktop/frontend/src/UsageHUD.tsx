@@ -164,30 +164,24 @@ function AccountCredits({ account, now }: { account: Account; now: number }) {
 }
 
 export function UsageHUD({
-  accounts,
+  account,
   now,
-  selection,
   busy,
   canSwitch,
   canReconnect,
-  select,
   refresh,
   switchTo,
   reconnect,
 }: {
-  accounts: Account[]
+  account: Account
   now: number
-  selection: string | null
   busy: string
   canSwitch: boolean
   canReconnect: boolean
-  select: (id: string) => void
   refresh: (id: string) => void
   switchTo: (id: string) => void
   reconnect: (id: string) => void
 }) {
-  const active = accounts.find((account) => account.active)
-  const account = accounts.find((account) => account.id === selection) ?? active ?? accounts[0]
   const usage = account.usage
   const primary = primaryRate(usage)
   const primaryRows = windows(primary).map((window) => ({ name: quotaWindowLabel(window), window }))
@@ -201,96 +195,75 @@ export function UsageHUD({
   )
   const date = parseDate(usage?.fetchedAt)
   return (
-    <>
-      <nav className="account-strip" aria-label={t('View account usage', '查看账号用量')}>
-        {[...accounts]
-          .sort((a, b) => Number(b.active) - Number(a.active))
-          .map((item) => (
-            <button
-              className="account-tab"
-              key={item.id}
-              aria-pressed={item.id === account.id}
-              aria-label={item.active ? t(`${item.alias}, active`, `${item.alias}，当前登录`) : item.alias}
-              title={[item.active ? t('Active', '当前登录') : '', item.email || item.alias]
-                .filter(Boolean)
-                .join(' · ')}
-              onClick={() => select(item.id)}
-            >
-              {item.active && <span className="active-dot" />}
-              <span>{item.alias}</span>
-            </button>
-          ))}
-      </nav>
-      <section className="hud-body" aria-label={t(`${account.alias} usage`, `${account.alias}用量`)}>
-        <header className="section-heading quota-heading">
-          <h2>{t('Remaining', '剩余额度')}</h2>
-          {usage?.planType && <span className="plan">{usage.planType}</span>}
-          {date && (
-            <span className="snapshot-time" title={date.toLocaleString()}>
-              {age(date, now)}
-            </span>
-          )}
-          <button
-            className="icon-button"
-            title={t('Refresh account', '刷新此账号')}
-            aria-label={t(`Refresh ${account.alias}`, `刷新 ${account.alias}`)}
-            disabled={!!busy}
-            onClick={() => refresh(account.id)}
-          >
-            <RefreshCw size={14} className={busy === account.id || busy === 'refresh' ? 'spin' : ''} />
-          </button>
-        </header>
-        {usage?.error && (
-          <p className="inline-error" role="status" title={usage.error}>
-            <AlertCircle size={13} /> <span>{usage.error}</span>
-          </p>
+    <section className="hud-body" aria-label={t(`${account.alias} usage`, `${account.alias}用量`)}>
+      <header className="section-heading quota-heading">
+        <h2>{t('Remaining', '剩余额度')}</h2>
+        {usage?.planType && <span className="plan">{usage.planType}</span>}
+        {date && (
+          <span className="snapshot-time" title={date.toLocaleString()}>
+            {age(date, now)}
+          </span>
         )}
-        <div className="quota-grid">
-          {primaryRows.map(({ name, window }, index) => (
-            <QuotaReadout key={index} name={name} window={window} now={now} />
-          ))}
-          {!primaryRows.length && !extras.length && (
-            <div className="usage-empty">{t('No quota data', '暂无额度')}</div>
-          )}
-        </div>
-        {extras.length > 0 && (
-          <details className="extra-quotas">
-            <summary>
-              <ChevronDown size={12} />
-              {t('Other limits', '其他额度')}
-            </summary>
-            <div className="quota-grid">
-              {extras.map(({ name, window }, index) => (
-                <QuotaReadout key={index} name={name} window={window} now={now} />
-              ))}
-            </div>
-          </details>
+        <button
+          className="icon-button"
+          title={t('Refresh account', '刷新此账号')}
+          aria-label={t(`Refresh ${account.alias}`, `刷新 ${account.alias}`)}
+          disabled={!!busy}
+          onClick={() => refresh(account.id)}
+        >
+          <RefreshCw size={14} className={busy === account.id || busy === 'refresh' ? 'spin' : ''} />
+        </button>
+      </header>
+      {usage?.error && (
+        <p className="inline-error" role="status" title={usage.error}>
+          <AlertCircle size={13} /> <span>{usage.error}</span>
+        </p>
+      )}
+      <div className="quota-grid">
+        {primaryRows.map(({ name, window }, index) => (
+          <QuotaReadout key={index} name={name} window={window} now={now} />
+        ))}
+        {!primaryRows.length && !extras.length && (
+          <div className="usage-empty">{t('No quota data', '暂无额度')}</div>
         )}
-        <AccountCredits account={account} now={now} />
-        <TokenActivity key={account.id} account={account} now={now} />
-        <footer className="hud-actions">
+      </div>
+      {extras.length > 0 && (
+        <details className="extra-quotas">
+          <summary>
+            <ChevronDown size={12} />
+            {t('Other limits', '其他额度')}
+          </summary>
+          <div className="quota-grid">
+            {extras.map(({ name, window }, index) => (
+              <QuotaReadout key={index} name={name} window={window} now={now} />
+            ))}
+          </div>
+        </details>
+      )}
+      <AccountCredits account={account} now={now} />
+      <TokenActivity key={account.id} account={account} now={now} />
+      <footer className="hud-actions">
+        <button
+          className="icon-button"
+          disabled={!canReconnect}
+          title={t('Reconnect', '重新授权')}
+          aria-label={t('Reconnect', '重新授权')}
+          onClick={() => reconnect(account.id)}
+        >
+          <KeyRound size={15} />
+        </button>
+        {!account.active && (
           <button
-            className="icon-button"
-            disabled={!canReconnect}
-            title={t('Reconnect', '重新授权')}
-            aria-label={t('Reconnect', '重新授权')}
-            onClick={() => reconnect(account.id)}
+            className="button use-button"
+            disabled={!!busy || !canSwitch}
+            aria-label={t(`Switch to ${account.alias}`, `切换到 ${account.alias}`)}
+            onClick={() => switchTo(account.id)}
           >
-            <KeyRound size={15} />
+            <ArrowLeftRight size={14} />
+            {t('Switch', '切换')}
           </button>
-          {!account.active && (
-            <button
-              className="button use-button"
-              disabled={!!busy || !canSwitch}
-              aria-label={t(`Switch to ${account.alias}`, `切换到 ${account.alias}`)}
-              onClick={() => switchTo(account.id)}
-            >
-              <ArrowLeftRight size={14} />
-              {t('Switch', '切换')}
-            </button>
-          )}
-        </footer>
-      </section>
-    </>
+        )}
+      </footer>
+    </section>
   )
 }

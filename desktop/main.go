@@ -29,6 +29,19 @@ type DesktopService struct {
 	options    core.Options
 	mutating   sync.Mutex
 	updateTray func(core.Dashboard)
+	frameMu    sync.Mutex
+	frameSeq   int
+	setFrame   func(string, int)
+}
+
+func (service *DesktopService) SetHUDFrame(mode string, accountCount, sequence int) {
+	service.frameMu.Lock()
+	defer service.frameMu.Unlock()
+	if service.setFrame == nil || sequence <= service.frameSeq {
+		return
+	}
+	service.frameSeq = sequence
+	service.setFrame(mode, accountCount)
 }
 
 func (service *DesktopService) Dashboard() (core.Dashboard, error) {
@@ -106,10 +119,30 @@ func main() {
 		Mac: application.MacOptions{ApplicationShouldTerminateAfterLastWindowClosed: false},
 	})
 	w := app.Window.NewWithOptions(application.WebviewWindowOptions{
-		Name: "main", Title: "Codex Switch", URL: "/", Width: 444, Height: 344,
+		Name: "main", Title: "Codex Switch", URL: "/", Width: 124, Height: 76,
 		Frameless: true, AlwaysOnTop: true, DisableResize: true,
 		BackgroundType: application.BackgroundTypeTransparent,
 	})
+	setFrame := func(mode string, accountCount int) {
+		width, height := 124, 42+34*min(6, max(1, accountCount))
+		switch mode {
+		case "preview":
+			width, height = 356, max(height, 124)
+		case "pinned":
+			width, height = 576, max(height, 372)
+		}
+		screen := app.Screen.GetPrimary()
+		if screen == nil {
+			w.SetSize(width, height)
+			return
+		}
+		area := screen.WorkArea
+		insetY := min(44, max(0, area.Height-86))
+		width = min(width, max(1, area.Width-20))
+		height = min(height, max(1, area.Height-insetY-10))
+		w.SetBounds(application.Rect{X: area.X + 10, Y: area.Y + insetY, Width: width, Height: height})
+	}
+	service.setFrame = setFrame
 	window.Store(w)
 	tray := app.SystemTray.New()
 	if runtime.GOOS == "darwin" {
@@ -118,7 +151,13 @@ func main() {
 		tray.SetIcon(icon)
 	}
 	tray.SetTooltip("Codex Switch")
-	tray.AttachWindow(w).WindowOffset(7)
+	tray.OnClick(func() {
+		if w.IsVisible() {
+			w.Hide()
+		} else {
+			show()
+		}
+	})
 	var lastMenu string
 	var trayMu sync.Mutex
 	service.updateTray = func(view core.Dashboard) {

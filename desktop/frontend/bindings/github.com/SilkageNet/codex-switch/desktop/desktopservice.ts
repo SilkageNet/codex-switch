@@ -29,6 +29,10 @@ export function Refresh(id: string): $CancellablePromise<app$0.Dashboard> {
     return $Call.ByID(1467098548, id);
 }
 
+export function SetHUDFrame(mode: string, accountCount: number, sequence: number): $CancellablePromise<void> {
+    return $Call.ByID(147027461, mode, accountCount, sequence);
+}
+
 export function Switch(id: string, requestQuit: boolean): $CancellablePromise<app$0.DesktopSwitch> {
     return $Call.ByID(3088536049, id, requestQuit);
 }
