@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
-import { AlertCircle, ArrowLeftRight, Plus, RefreshCw, Settings2, X } from 'lucide-react'
+import { AlertCircle, ArrowLeftRight, Plus, RefreshCw, Settings2, Terminal, X } from 'lucide-react'
 import { Events, Window as NativeWindow } from '@wailsio/runtime'
 import { DesktopService } from '../bindings/github.com/SilkageNet/codex-switch/desktop'
 import { t } from './format'
@@ -228,7 +228,12 @@ function App() {
   return (
     <>
       <div className="toolbar">
-        <h1>Codex</h1>
+        <h1>
+          <span className="brand-mark" aria-hidden>
+            <Terminal size={15} />
+          </span>
+          Codex<span className="brand-suffix">Switch</span>
+        </h1>
         <div className="toolbar-actions">
           <button
             className="icon-button"

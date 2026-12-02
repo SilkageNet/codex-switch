@@ -106,7 +106,7 @@ func main() {
 		Mac: application.MacOptions{ApplicationShouldTerminateAfterLastWindowClosed: false},
 	})
 	w := app.Window.NewWithOptions(application.WebviewWindowOptions{
-		Name: "main", Title: "Codex Switch", URL: "/", Width: 444, Height: 316,
+		Name: "main", Title: "Codex Switch", URL: "/", Width: 444, Height: 344,
 		Frameless: true, AlwaysOnTop: true, DisableResize: true,
 		BackgroundType: application.BackgroundTypeTransparent,
 	})
