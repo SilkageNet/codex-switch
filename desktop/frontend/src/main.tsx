@@ -67,7 +67,7 @@ function applyLanguage(preference: Preferences['language']) {
 const initialLanguage = applyLanguage(initialPreferences.language)
 applyTheme(initialPreferences.theme)
 
-function Modal({
+function ActionPanel({
   title,
   children,
   onClose,
@@ -78,32 +78,25 @@ function Modal({
   onClose: () => void
   locked: boolean
 }) {
-  const dialog = useRef<HTMLDialogElement>(null)
+  const panel = useRef<HTMLElement>(null)
   useEffect(() => {
-    dialog.current?.showModal()
+    const initialFocus = panel.current?.querySelector<HTMLElement>('[data-initial-focus]') ?? panel.current
+    initialFocus?.focus({ preventScroll: true })
   }, [])
   return (
-    <dialog
-      ref={dialog}
-      onCancel={(event) => {
-        event.preventDefault()
-        if (!locked) onClose()
-      }}
-      onClick={(event) => {
-        if (event.target === event.currentTarget && !locked) onClose()
-      }}
-      aria-labelledby="dialog-title"
-    >
-      <div className="modal-inner">
-        <header className="modal-heading">
-          <h2 id="dialog-title">{title}</h2>
+    <section className="action-panel" ref={panel} tabIndex={-1} aria-labelledby="action-title">
+      <header className="detail-heading">
+        <h1 id="action-title" title={title}>
+          {title}
+        </h1>
+        <div className="detail-actions">
           <button className="icon-button" disabled={locked} aria-label={t('Close', '关闭')} onClick={onClose}>
-            <X size={19} />
+            <X size={16} />
           </button>
-        </header>
-        {children}
-      </div>
-    </dialog>
+        </div>
+      </header>
+      <main className="action-body">{children}</main>
+    </section>
   )
 }
 
@@ -120,12 +113,21 @@ function App() {
   const preferenceSequence = useRef(0)
   const [busy, setBusy] = useState('')
   const [message, setMessage] = useState<string | null>(null)
-  const [dialogError, setDialogError] = useState('')
+  const [actionError, setActionError] = useState('')
   const [alias, setAlias] = useState('')
   const op = useRef('')
   const login = useRef<{ cancel?: () => void }>(null)
   const read = useRef(0)
   const boardRef = useRef<Board>(null)
+  const returnFocus = useRef<HTMLElement>(null)
+  const sheetOpen = sheet !== null
+  const sheetLocked = sheetOpen && (busy === 'switch' || busy === 'login' || busy === 'setup')
+
+  useEffect(() => {
+    if (sheetOpen) return
+    returnFocus.current?.focus({ preventScroll: true })
+    returnFocus.current = null
+  }, [sheetOpen])
 
   function changePreferences(next: Preferences) {
     savePreferences(next)
@@ -168,12 +170,18 @@ function App() {
     }
   }
   function open(next: Sheet) {
+    if (!sheet && document.activeElement instanceof HTMLElement) returnFocus.current = document.activeElement
     setAlias('')
-    setDialogError('')
+    setActionError('')
     setSheet(next)
+  }
+  function closeSheet(restoreFocus = true) {
+    if (!restoreFocus) returnFocus.current = null
+    setSheet(null)
   }
   const refreshFromTray = useEffectEvent(() => {
     if (op.current) return
+    closeSheet(false)
     setSettingsOpen(false)
     if (mode !== 'pinned') dispatchHUD({ type: 'select', id: null })
     void refresh()
@@ -183,6 +191,7 @@ function App() {
     const disposeSelection = Events.On('account-selected', (event) => {
       const account = boardRef.current?.accounts.find((item) => item.id === event.data)
       if (account && !op.current) {
+        closeSheet(false)
         setSettingsOpen(false)
         dispatchHUD({ type: 'select', id: account.id })
       }
@@ -213,10 +222,16 @@ function App() {
     return () => window.clearTimeout(timer)
   }, [hud])
   const accountCount = board?.accounts.length ?? 0
-  const frameMode = mode === 'pinned' && settingsOpen ? 'settings' : mode
+  const frameMode = mode === 'pinned' ? (sheetOpen ? 'action' : settingsOpen ? 'settings' : mode) : mode
   useEffect(() => {
     if (!isPreview) void DesktopService.SetHUDFrame(frameMode, accountCount, ++frameSequence.current)
   }, [frameMode, accountCount])
+  const handleEscape = useEffectEvent((event: KeyboardEvent) => {
+    if (event.key !== 'Escape' || event.defaultPrevented) return
+    if (sheet) {
+      if (!sheetLocked) closeSheet()
+    } else dispatchHUD({ type: 'collapse' })
+  })
   useEffect(() => {
     void load(true)
     const timer = window.setInterval(() => {
@@ -226,29 +241,27 @@ function App() {
     const focus = () => {
       if (!op.current) void load()
     }
-    const handleEscape = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && !document.querySelector('dialog[open]')) dispatchHUD({ type: 'collapse' })
-    }
+    const keydown = (event: KeyboardEvent) => handleEscape(event)
     window.addEventListener('focus', focus)
-    window.addEventListener('keydown', handleEscape)
+    window.addEventListener('keydown', keydown)
     return () => {
       window.clearInterval(timer)
       window.removeEventListener('focus', focus)
-      window.removeEventListener('keydown', handleEscape)
+      window.removeEventListener('keydown', keydown)
     }
   }, [])
 
-  async function action(key: string, fn: () => Promise<void>, modal = false) {
+  async function action(key: string, fn: () => Promise<void>, inSheet = false) {
     if (op.current) return
     op.current = key
     ++read.current
     setBusy(key)
     setMessage(null)
-    setDialogError('')
+    setActionError('')
     try {
       await fn()
     } catch (error) {
-      if (modal) setDialogError(errorText(error))
+      if (inSheet) setActionError(errorText(error))
       else setMessage(errorText(error))
     } finally {
       op.current = ''
@@ -296,11 +309,11 @@ function App() {
         await load(true)
         if (result.status === 'needs-exit') {
           setSheet({ kind: 'switch', id: target.id, needsExit: true })
-          if (result.message) setDialogError(result.message)
+          if (result.message) setActionError(result.message)
         } else if (result.status === 'partial') {
-          setDialogError(result.message || t('Switch needs another step.', '切换尚未完成。'))
+          setActionError(result.message || t('Switch needs another step.', '切换尚未完成。'))
         } else {
-          setSheet(null)
+          closeSheet()
           if (result.message) setMessage(result.message)
         }
       },
@@ -325,7 +338,7 @@ function App() {
           }
         }
         await load(true)
-        setSheet(null)
+        closeSheet()
       },
       true,
     )
@@ -335,6 +348,7 @@ function App() {
     <div className="hud-shell" data-mode={mode}>
       <AccountRail
         accounts={accounts}
+        disabled={sheetLocked}
         selected={mode === 'collapsed' || (mode === 'pinned' && settingsOpen) ? null : viewed?.id}
         now={now}
         enter={() => dispatchHUD({ type: 'enter' })}
@@ -342,12 +356,14 @@ function App() {
         hover={(id) => dispatchHUD({ type: 'hover', id })}
         unhover={(id) => dispatchHUD({ type: 'unhover', id })}
         select={(id) => {
+          closeSheet(false)
           setSettingsOpen(false)
-          dispatchHUD({ type: 'select', id, toggle: !settingsOpen })
+          dispatchHUD({ type: 'select', id, toggle: !settingsOpen && !sheetOpen })
         }}
         add={openAdd}
         settingsOpen={settingsOpen && mode === 'pinned'}
         settings={() => {
+          closeSheet(false)
           if (settingsOpen && hud.phase === 'pinned') dispatchHUD({ type: 'collapse' })
           else {
             setSettingsOpen(true)
@@ -368,279 +384,288 @@ function App() {
         <div
           className={`hud-panel detail-panel${settingsOpen ? ' settings-view' : ''}${hud.phase === 'closing' ? ' panel-closing' : ''}`}
         >
-          <header className="detail-heading">
-            <h1 title={settingsOpen ? undefined : viewed?.alias}>
-              {settingsOpen ? t('Settings', '设置') : (viewed?.alias ?? t('Accounts', '账号'))}
-            </h1>
-            {!settingsOpen && viewed?.usage?.planType && (
-              <span className="plan">{viewed.usage.planType}</span>
-            )}
-            <div className="detail-actions">
-              {!settingsOpen && snapshot && (
-                <time
-                  className="snapshot-time"
-                  title={t(`Updated ${age(snapshot, now)}`, `更新于${age(snapshot, now)}`)}
-                  dateTime={snapshot.toISOString()}
-                  aria-label={t(`Updated ${age(snapshot, now)}`, `更新于${age(snapshot, now)}`)}
-                >
-                  <Clock3 size={12} aria-hidden />
-                </time>
+          <div className="detail-content" hidden={sheetOpen}>
+            <header className="detail-heading">
+              <h1 title={settingsOpen ? undefined : viewed?.alias}>
+                {settingsOpen ? t('Settings', '设置') : (viewed?.alias ?? t('Accounts', '账号'))}
+              </h1>
+              {!settingsOpen && viewed?.usage?.planType && (
+                <span className="plan">{viewed.usage.planType}</span>
               )}
-              {!settingsOpen && viewed && (
-                <button
-                  className="icon-button"
-                  title={t('Refresh account', '刷新此账号')}
-                  aria-label={t(`Refresh ${viewed.alias}`, `刷新 ${viewed.alias}`)}
-                  disabled={!!busy}
-                  onClick={() => void refresh(viewed.id)}
-                >
-                  <RefreshCw size={14} className={busy === viewed.id || busy === 'refresh' ? 'spin' : ''} />
-                </button>
-              )}
-              <button
-                className="icon-button"
-                title={t('Collapse', '收起详情')}
-                aria-label={t('Collapse', '收起详情')}
-                onClick={() => dispatchHUD({ type: 'collapse' })}
-              >
-                <X size={16} />
-              </button>
-            </div>
-          </header>
-          {settingsOpen ? (
-            <PreferencesPanel value={preferences} change={changePreferences} />
-          ) : (
-            <main>
-              {message && (
-                <div className="notification warning" role="alert">
-                  <AlertCircle size={16} />
-                  <span>{message}</span>
+              <div className="detail-actions">
+                {!settingsOpen && snapshot && (
+                  <time
+                    className="snapshot-time"
+                    title={t(`Updated ${age(snapshot, now)}`, `更新于${age(snapshot, now)}`)}
+                    dateTime={snapshot.toISOString()}
+                    aria-label={t(`Updated ${age(snapshot, now)}`, `更新于${age(snapshot, now)}`)}
+                  >
+                    <Clock3 size={12} aria-hidden />
+                  </time>
+                )}
+                {!settingsOpen && viewed && (
                   <button
                     className="icon-button"
-                    aria-label={t('Dismiss', '关闭提示')}
-                    onClick={() => setMessage(null)}
+                    title={t('Refresh account', '刷新此账号')}
+                    aria-label={t(`Refresh ${viewed.alias}`, `刷新 ${viewed.alias}`)}
+                    disabled={!!busy}
+                    onClick={() => void refresh(viewed.id)}
                   >
-                    <X size={15} />
+                    <RefreshCw size={14} className={busy === viewed.id || busy === 'refresh' ? 'spin' : ''} />
                   </button>
-                </div>
-              )}
-              {!board && (
-                <div className="empty">
-                  {message ? (
+                )}
+                <button
+                  className="icon-button"
+                  title={t('Collapse', '收起详情')}
+                  aria-label={t('Collapse', '收起详情')}
+                  onClick={() => dispatchHUD({ type: 'collapse' })}
+                >
+                  <X size={16} />
+                </button>
+              </div>
+            </header>
+            {settingsOpen ? (
+              <PreferencesPanel value={preferences} change={changePreferences} />
+            ) : (
+              <main>
+                {message && (
+                  <div className="notification warning" role="alert">
+                    <AlertCircle size={16} />
+                    <span>{message}</span>
                     <button
-                      className="button"
-                      onClick={() => {
-                        setMessage(null)
-                        void load(true)
-                      }}
+                      className="icon-button"
+                      aria-label={t('Dismiss', '关闭提示')}
+                      onClick={() => setMessage(null)}
                     >
-                      {t('Retry', '重试')}
+                      <X size={15} />
                     </button>
-                  ) : (
-                    <LoaderCircle
-                      className="spin"
-                      size={18}
-                      role="status"
-                      aria-label={t('Loading', '正在读取')}
-                    />
-                  )}
+                  </div>
+                )}
+                {!board && (
+                  <div className="empty">
+                    {message ? (
+                      <button
+                        className="button"
+                        onClick={() => {
+                          setMessage(null)
+                          void load(true)
+                        }}
+                      >
+                        {t('Retry', '重试')}
+                      </button>
+                    ) : (
+                      <LoaderCircle
+                        className="spin"
+                        size={18}
+                        role="status"
+                        aria-label={t('Loading', '正在读取')}
+                      />
+                    )}
+                  </div>
+                )}
+                {board && (
+                  <>
+                    {(unmanaged || ambiguous || !board.canSwitch || board.cacheError) && (
+                      <div className="notification warning" role="status">
+                        <AlertCircle size={16} />
+                        <span>
+                          {board.cacheError ||
+                            (unmanaged
+                              ? board.liveEmail || t('Unsaved Codex login', '当前登录未保存')
+                              : ambiguous
+                                ? t('Current login matches multiple accounts.', '当前登录匹配多个账号。')
+                                : t('Switching needs setup.', '切换需初始化。'))}
+                        </span>
+                        {unmanaged && (
+                          <button
+                            className="text-button"
+                            disabled={!!busy}
+                            onClick={() => open({ kind: 'import' })}
+                          >
+                            {t('Import', '导入')}
+                          </button>
+                        )}
+                        {!unmanaged && !board.canSwitch && (
+                          <button
+                            className="text-button"
+                            disabled={!!busy}
+                            onClick={() => open({ kind: 'setup' })}
+                          >
+                            {t('Set up', '设置')}
+                          </button>
+                        )}
+                      </div>
+                    )}
+                    {viewed ? (
+                      <UsageHUD
+                        key={viewed.id}
+                        account={viewed}
+                        now={now}
+                        busy={busy}
+                        canSwitch={!ambiguous}
+                        canReconnect={!!board.codexBinary && !busy}
+                        switchTo={(id) => open({ kind: 'switch', id })}
+                        reconnect={(id) => open({ kind: 'reconnect', id })}
+                      />
+                    ) : (
+                      <div className="empty">{t('No accounts', '暂无账号')}</div>
+                    )}
+                    {board.executableError && <p className="footer-note">{board.executableError}</p>}
+                  </>
+                )}
+              </main>
+            )}
+          </div>
+          {sheet && (
+            <ActionPanel
+              key={sheet.kind}
+              locked={sheetLocked}
+              onClose={() => closeSheet()}
+              title={
+                sheet.kind === 'switch' && target
+                  ? t(`Switch to ${target.alias}?`, `切换到 ${target.alias}？`)
+                  : sheet.kind === 'reconnect'
+                    ? t('Reconnect account', '重新授权')
+                    : sheet.kind === 'import'
+                      ? t('Import current login', '导入当前登录')
+                      : sheet.kind === 'setup'
+                        ? t('Enable account switching', '启用账号切换')
+                        : t('Add account', '添加账号')
+              }
+            >
+              {actionError && (
+                <div className="notification warning" role="alert">
+                  <AlertCircle size={17} />
+                  <span>{actionError}</span>
                 </div>
               )}
-              {board && (
+              {sheet.kind === 'switch' && target && (
                 <>
-                  {(unmanaged || ambiguous || !board.canSwitch || board.cacheError) && (
-                    <div className="notification warning" role="status">
-                      <AlertCircle size={16} />
-                      <span>
-                        {board.cacheError ||
-                          (unmanaged
-                            ? board.liveEmail || t('Unsaved Codex login', '当前登录未保存')
-                            : ambiguous
-                              ? t('Current login matches multiple accounts.', '当前登录匹配多个账号。')
-                              : t('Switching needs setup.', '切换需初始化。'))}
-                      </span>
-                      {unmanaged && (
-                        <button
-                          className="text-button"
-                          disabled={!!busy}
-                          onClick={() => open({ kind: 'import' })}
-                        >
-                          {t('Import', '导入')}
-                        </button>
-                      )}
-                      {!unmanaged && !board.canSwitch && (
-                        <button
-                          className="text-button"
-                          disabled={!!busy}
-                          onClick={() => open({ kind: 'setup' })}
-                        >
-                          {t('Set up', '设置')}
-                        </button>
-                      )}
-                    </div>
+                  {(sheet.needsExit || board?.canOpenCodex) && (
+                    <p>
+                      {sheet.needsExit
+                        ? t('Save your work and quit Codex.', '请保存工作并退出 Codex。')
+                        : t('Codex may reopen.', 'Codex 可能会重启。')}
+                    </p>
                   )}
-                  {viewed ? (
-                    <UsageHUD
-                      key={viewed.id}
-                      account={viewed}
-                      now={now}
-                      busy={busy}
-                      canSwitch={!ambiguous}
-                      canReconnect={!!board.codexBinary && !busy}
-                      switchTo={(id) => open({ kind: 'switch', id })}
-                      reconnect={(id) => open({ kind: 'reconnect', id })}
-                    />
-                  ) : (
-                    <div className="empty">{t('No accounts', '暂无账号')}</div>
-                  )}
-                  {board.executableError && <p className="footer-note">{board.executableError}</p>}
+                  <div className="action-buttons">
+                    <button className="button quiet" disabled={!!busy} onClick={() => closeSheet()}>
+                      {t('Cancel', '取消')}
+                    </button>
+                    {sheet.needsExit && board?.canRequestQuit && board.canOpenCodex && (
+                      <button className="button" disabled={!!busy} onClick={() => void submitSwitch(false)}>
+                        {t('I’ve quit Codex', '我已退出 Codex')}
+                      </button>
+                    )}
+                    <button
+                      className="button primary"
+                      disabled={!!busy}
+                      onClick={() => void submitSwitch(!!board?.canRequestQuit && !!board?.canOpenCodex)}
+                    >
+                      {busy ? <RefreshCw size={16} className="spin" /> : <ArrowLeftRight size={16} />}
+                      {busy
+                        ? t('Switching…', '正在切换…')
+                        : sheet.needsExit && board?.canRequestQuit && board.canOpenCodex
+                          ? t('Quit & switch', '退出并切换')
+                          : sheet.needsExit
+                            ? t('Retry switch', '重试切换')
+                            : t('Confirm switch', '确认切换')}
+                    </button>
+                  </div>
                 </>
               )}
-            </main>
+              {sheet.kind === 'setup' && (
+                <>
+                  <p>
+                    {t(
+                      'Use file-based Codex sign-in for account switching. Quit Codex first.',
+                      '切换账号需启用文件凭据存储。请先退出 Codex。',
+                    )}
+                  </p>
+                  <div className="action-buttons">
+                    <button
+                      className="button primary"
+                      disabled={!!busy}
+                      onClick={() =>
+                        void action(
+                          'setup',
+                          async () => {
+                            await backend.EnableSwitching()
+                            await load(true)
+                            closeSheet()
+                          },
+                          true,
+                        )
+                      }
+                    >
+                      <Settings2 size={16} />
+                      {t('Enable switching', '启用切换')}
+                    </button>
+                  </div>
+                </>
+              )}
+              {['add', 'import', 'reconnect'].includes(sheet.kind) && (
+                <form onSubmit={submitAccount}>
+                  {sheet.kind === 'reconnect' ? (
+                    <p>
+                      {t(
+                        `Sign in to ${target?.email || target?.alias || 'this account'} in your browser.`,
+                        `请在浏览器登录 ${target?.email || target?.alias || '该账号'}。`,
+                      )}
+                    </p>
+                  ) : (
+                    <label className="form-field">
+                      {t('Account name', '账号别名')}
+                      <input
+                        value={alias}
+                        onChange={(event) => setAlias(event.target.value)}
+                        placeholder={t('e.g. Personal', '例如：个人')}
+                        data-initial-focus
+                        maxLength={64}
+                        required
+                        disabled={!!busy}
+                      />
+                    </label>
+                  )}
+                  {busy === 'login' && sheet.kind !== 'import' && (
+                    <p role="status">
+                      {t('Waiting for you to finish in your browser…', '等待你在浏览器完成授权…')}
+                    </p>
+                  )}
+                  {sheet.kind !== 'import' && board?.executableError && (
+                    <p className="detail-error">{board.executableError}</p>
+                  )}
+                  <div className="action-buttons">
+                    {sheet.kind === 'add' && !busy && (
+                      <button type="button" className="button quiet" onClick={() => open({ kind: 'import' })}>
+                        {t('Import current', '导入当前账号')}
+                      </button>
+                    )}
+                    {busy === 'login' && sheet.kind !== 'import' && (
+                      <button
+                        type="button"
+                        className="button quiet"
+                        onClick={() => login.current?.cancel?.()}
+                      >
+                        {t('Cancel login', '取消登录')}
+                      </button>
+                    )}
+                    <button
+                      className="button primary"
+                      disabled={!!busy || (sheet.kind !== 'import' && !!board?.executableError)}
+                      type="submit"
+                    >
+                      {busy && <RefreshCw size={16} className="spin" />}
+                      {sheet.kind === 'import'
+                        ? t('Import', '导入')
+                        : t('Continue in browser', '在浏览器继续')}
+                    </button>
+                  </div>
+                </form>
+              )}
+            </ActionPanel>
           )}
         </div>
-      )}
-      {sheet && (
-        <Modal
-          locked={busy === 'switch' || busy === 'login' || busy === 'setup'}
-          onClose={() => setSheet(null)}
-          title={
-            sheet.kind === 'switch' && target
-              ? t(`Switch to ${target.alias}?`, `切换到 ${target.alias}？`)
-              : sheet.kind === 'reconnect'
-                ? t('Reconnect account', '重新授权')
-                : sheet.kind === 'import'
-                  ? t('Import current login', '导入当前登录')
-                  : sheet.kind === 'setup'
-                    ? t('Enable account switching', '启用账号切换')
-                    : t('Add account', '添加账号')
-          }
-        >
-          {dialogError && (
-            <div className="notification warning" role="alert">
-              <AlertCircle size={17} />
-              <span>{dialogError}</span>
-            </div>
-          )}
-          {sheet.kind === 'switch' && target && (
-            <>
-              {(sheet.needsExit || board?.canOpenCodex) && (
-                <p>
-                  {sheet.needsExit
-                    ? t('Save your work and quit Codex.', '请保存工作并退出 Codex。')
-                    : t('Codex may reopen.', 'Codex 可能会重启。')}
-                </p>
-              )}
-              <div className="modal-actions">
-                <button className="button quiet" disabled={!!busy} onClick={() => setSheet(null)}>
-                  {t('Cancel', '取消')}
-                </button>
-                {sheet.needsExit && board?.canRequestQuit && board.canOpenCodex && (
-                  <button className="button" disabled={!!busy} onClick={() => void submitSwitch(false)}>
-                    {t('I’ve quit Codex', '我已退出 Codex')}
-                  </button>
-                )}
-                <button
-                  className="button primary"
-                  disabled={!!busy}
-                  onClick={() => void submitSwitch(!!board?.canRequestQuit && !!board?.canOpenCodex)}
-                >
-                  {busy ? <RefreshCw size={16} className="spin" /> : <ArrowLeftRight size={16} />}
-                  {busy
-                    ? t('Switching…', '正在切换…')
-                    : sheet.needsExit && board?.canRequestQuit && board.canOpenCodex
-                      ? t('Quit & switch', '退出并切换')
-                      : sheet.needsExit
-                        ? t('Retry switch', '重试切换')
-                        : t('Confirm switch', '确认切换')}
-                </button>
-              </div>
-            </>
-          )}
-          {sheet.kind === 'setup' && (
-            <>
-              <p>
-                {t(
-                  'Use file-based Codex sign-in for account switching. Quit Codex first.',
-                  '切换账号需启用文件凭据存储。请先退出 Codex。',
-                )}
-              </p>
-              <div className="modal-actions">
-                <button
-                  className="button primary"
-                  disabled={!!busy}
-                  onClick={() =>
-                    void action(
-                      'setup',
-                      async () => {
-                        await backend.EnableSwitching()
-                        await load(true)
-                        setSheet(null)
-                      },
-                      true,
-                    )
-                  }
-                >
-                  <Settings2 size={16} />
-                  {t('Enable switching', '启用切换')}
-                </button>
-              </div>
-            </>
-          )}
-          {['add', 'import', 'reconnect'].includes(sheet.kind) && (
-            <form onSubmit={submitAccount}>
-              {sheet.kind === 'reconnect' ? (
-                <p>
-                  {t(
-                    `Sign in to ${target?.email || target?.alias || 'this account'} in your browser.`,
-                    `请在浏览器登录 ${target?.email || target?.alias || '该账号'}。`,
-                  )}
-                </p>
-              ) : (
-                <label className="form-field">
-                  {t('Account name', '账号别名')}
-                  <input
-                    value={alias}
-                    onChange={(event) => setAlias(event.target.value)}
-                    placeholder={t('e.g. Personal', '例如：个人')}
-                    autoFocus
-                    maxLength={64}
-                    required
-                    disabled={!!busy}
-                  />
-                </label>
-              )}
-              {busy === 'login' && sheet.kind !== 'import' && (
-                <p role="status">
-                  {t('Waiting for you to finish in your browser…', '等待你在浏览器完成授权…')}
-                </p>
-              )}
-              {sheet.kind !== 'import' && board?.executableError && (
-                <p className="detail-error">{board.executableError}</p>
-              )}
-              <div className="modal-actions">
-                {sheet.kind === 'add' && !busy && (
-                  <button type="button" className="button quiet" onClick={() => open({ kind: 'import' })}>
-                    {t('Import current', '导入当前账号')}
-                  </button>
-                )}
-                {busy === 'login' && sheet.kind !== 'import' && (
-                  <button type="button" className="button quiet" onClick={() => login.current?.cancel?.()}>
-                    {t('Cancel login', '取消登录')}
-                  </button>
-                )}
-                <button
-                  className="button primary"
-                  disabled={!!busy || (sheet.kind !== 'import' && !!board?.executableError)}
-                  type="submit"
-                >
-                  {busy && <RefreshCw size={16} className="spin" />}
-                  {sheet.kind === 'import' ? t('Import', '导入') : t('Continue in browser', '在浏览器继续')}
-                </button>
-              </div>
-            </form>
-          )}
-        </Modal>
       )}
     </div>
   )

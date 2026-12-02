@@ -46,6 +46,7 @@ function ReadingStatus({ account, stale }: { account: Account; stale: boolean })
 
 export function AccountRail({
   accounts,
+  disabled,
   selected,
   now,
   enter,
@@ -58,6 +59,7 @@ export function AccountRail({
   settingsOpen,
 }: {
   accounts: Account[]
+  disabled: boolean
   selected?: string | null
   now: number
   enter: () => void
@@ -97,6 +99,7 @@ export function AccountRail({
               type="button"
               key={account.id}
               className={`rail-account ${tone}`}
+              disabled={disabled}
               aria-label={label}
               aria-description={description}
               aria-pressed={selected === account.id}
@@ -127,6 +130,7 @@ export function AccountRail({
           type="button"
           title={t('Add account', '添加账号')}
           aria-label={t('Add account', '添加账号')}
+          disabled={disabled}
           onClick={add}
         >
           <Plus size={14} />
@@ -136,6 +140,7 @@ export function AccountRail({
           title={t('Settings', '设置')}
           aria-label={t('Settings', '设置')}
           aria-expanded={settingsOpen}
+          disabled={disabled}
           onClick={settings}
         >
           <Settings size={13} />

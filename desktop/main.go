@@ -163,6 +163,8 @@ func main() {
 			width, height = 356, max(height, 124)
 		case "settings":
 			width, height = 432, max(height, 174)
+		case "action":
+			width, height = 576, max(height, 244)
 		case "pinned":
 			width, height = 576, max(height, 372)
 		}

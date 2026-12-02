@@ -37,7 +37,6 @@
   --action: #273a31;
   --action-hover: #3c584b;
   --action-text: #e2f2ea;
-  --scrim: #151a1960;
   --mono: 'SFMono-Regular', 'Cascadia Code', Consolas, Menlo, monospace;
   background: transparent;
   color: var(--text);
@@ -73,7 +72,6 @@
   --action: #dfede4;
   --action-hover: #c9e0d1;
   --action-text: #245442;
-  --scrim: #24382e45;
 }
 
 * {
@@ -148,7 +146,7 @@ body {
   color: var(--muted);
   transition: background-color 110ms ease;
 }
-.rail-actions button:hover,
+.rail-actions button:not(:disabled):hover,
 .rail-actions button[aria-expanded='true'] {
   background: var(--hover);
   color: var(--text);
@@ -156,7 +154,7 @@ body {
 .rail-actions button:focus-visible {
   outline-offset: -2px;
 }
-.rail-account:hover,
+.rail-account:not(:disabled):hover,
 .rail-account[aria-pressed='true'] {
   background: var(--selection);
 }
@@ -234,6 +232,9 @@ body {
   max-width: calc(var(--hud-width) - 132px);
   display: flex;
   flex-direction: column;
+}
+.detail-content:not([hidden]) {
+  display: contents;
 }
 .settings-view {
   width: 300px;
@@ -768,39 +769,26 @@ main {
   text-decoration: underline;
   text-underline-offset: 0.15em;
 }
-dialog {
-  width: min(385px, 100% - 26px);
-  padding: 0;
-  border: 1px solid var(--border);
-  border-radius: 11px;
-  background: var(--surface);
-  color: var(--text);
-  box-shadow: 0 14px 46px #0003;
-}
-dialog::backdrop {
-  background: var(--scrim);
-}
-.modal-inner {
-  padding: 13px 15px 15px;
-}
-.modal-heading {
+.action-panel {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  margin-bottom: 7px;
+  flex-direction: column;
+  min-height: 0;
+  animation: change-account 160ms ease-out both;
 }
-.modal-heading h2 {
-  font-size: 16px;
+.action-panel:focus {
+  outline: none;
+}
+.action-body {
+  padding: 1px 15px 14px;
+}
+.action-body p {
+  color: var(--muted);
   overflow-wrap: anywhere;
 }
-.modal-inner p {
-  color: var(--muted);
+.action-body .notification {
+  margin: 0 0 9px;
 }
-.modal-inner .notification {
-  margin-inline: 0;
-}
-.modal-actions {
+.action-buttons {
   display: flex;
   justify-content: flex-end;
   flex-wrap: wrap;
@@ -820,10 +808,10 @@ dialog::backdrop {
   border-radius: 5px;
   padding: 5px 8px;
 }
-form p {
+.action-body form p {
   margin-top: 7px;
 }
-.modal-inner .detail-error {
+.action-body .detail-error {
   color: var(--low);
   overflow-wrap: anywhere;
 }

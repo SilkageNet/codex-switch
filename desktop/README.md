@@ -2,8 +2,9 @@
 
 The account rail sits at the left edge of the primary screen. Each ring shows
 the tightest remaining quota. Hover to preview the quota windows and reset
-times, or click for exact values and account actions. Press Escape to collapse
-the details. Switch opens a confirmation and may ask you to quit Codex.
+times, or click for exact values and account actions. Account forms and switch
+confirmation open in the right-hand pane. Escape returns to details, then
+collapses the pane. Switching may ask you to quit Codex.
 
 While the app runs, saved accounts are refreshed in the background about every
 15 minutes, including when its window is hidden. You can still refresh a single
