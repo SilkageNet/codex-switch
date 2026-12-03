@@ -35,6 +35,9 @@ type rpcRequest struct {
 	Params any    `json:"params,omitempty"`
 }
 
+// ErrWakeVerification means the minimal request completed before the usage read failed.
+var ErrWakeVerification = errors.New("minimal Codex request completed but usage verification failed")
+
 type rpcResponse struct {
 	ID     json.RawMessage `json:"id"`
 	Result json.RawMessage `json:"result"`
@@ -87,7 +90,7 @@ func (runner Runner) Query(ctx context.Context, auth json.RawMessage) (Snapshot,
 	}
 	if queryErr != nil {
 		if runner.Wake {
-			queryErr = fmt.Errorf("minimal Codex request completed but usage verification failed: %w", queryErr)
+			queryErr = fmt.Errorf("%w: %w", ErrWakeVerification, queryErr)
 		}
 		return Snapshot{}, updated, queryErr
 	}

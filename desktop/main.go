@@ -57,6 +57,8 @@ type DesktopService struct {
 	refreshPath         string
 	refreshMins         atomic.Int32
 	refreshChange       chan struct{}
+	wakeRefreshMu       sync.Mutex
+	wakeRefreshes       map[string]time.Time
 	usageTools          *usageTools
 	usagePreferenceMu   sync.Mutex
 	app                 *application.App
@@ -112,8 +114,7 @@ func (service *DesktopService) Wake(ctx context.Context, id string) (core.Dashbo
 	var view core.Dashboard
 	err := service.run(func() error {
 		var err error
-		view, err = service.options.DesktopWake(ctx, id)
-		view, err = service.dashboardResult(view, err)
+		view, err = service.wakeAccount(ctx, id)
 		return err
 	})
 	return view, err
@@ -127,14 +128,19 @@ func (service *DesktopService) dashboardResult(view core.Dashboard, err error) (
 	interval := service.refreshInterval()
 	for i := range view.Accounts {
 		account := &view.Accounts[i]
+		var confirmedAt time.Time
 		if usage := account.Usage; usage != nil && usage.Error == "" {
 			reading := newWakeReading(usage.FetchedAt, usage.RateLimits)
 			account.QuotaBlocked = reading.Blocked
 			readAge := now.Sub(usage.FetchedAt)
 			if readAge >= 0 && readAge <= interval+2*time.Minute {
 				account.WakeNotNeeded = reading.wakeNotNeeded(now.Unix())
+				if account.WakeNotNeeded {
+					confirmedAt = usage.FetchedAt
+				}
 			}
 		}
+		account.WakePending = service.wakeRefreshPending(account.ID, now, confirmedAt)
 	}
 	if service.updateTray != nil {
 		service.updateTray(view)

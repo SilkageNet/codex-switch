@@ -35,7 +35,7 @@ export type Usage = {
     dailyUsageBuckets?: Bucket[] | null
   } | null
 }
-export type Account = { id: string; alias: string; email?: string; avatarUrl?: string; active: boolean; wakeNotNeeded?: boolean; quotaBlocked?: boolean; usage?: Usage | null }
+export type Account = { id: string; alias: string; email?: string; avatarUrl?: string; active: boolean; wakeNotNeeded?: boolean; wakePending?: boolean; quotaBlocked?: boolean; usage?: Usage | null }
 export type Board = {
   accounts: Account[]
   liveEmail?: string
