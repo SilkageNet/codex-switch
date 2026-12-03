@@ -1,6 +1,6 @@
 import type { Account } from './usage'
 
-export type Page = { kind: 'current' | 'overview' | 'settings' } | { kind: 'account'; id: string }
+export type Page = { kind: 'current' | 'overview' | 'settings' | 'find' | 'weekly' } | { kind: 'account'; id: string }
 
 export function activeAccountFirst(accounts: Account[]) {
   const index = accounts.findIndex((account) => account.active)
@@ -9,7 +9,7 @@ export function activeAccountFirst(accounts: Account[]) {
 }
 
 export function accountForPage(accounts: Account[], page: Page) {
-  if (page.kind === 'overview' || page.kind === 'settings') return undefined
+  if (page.kind !== 'current' && page.kind !== 'account') return undefined
   const active = accounts.find((account) => account.active)
   if (page.kind === 'account') return accounts.find((account) => account.id === page.id) ?? active
   return active

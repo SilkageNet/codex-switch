@@ -79,6 +79,11 @@ func TestSwitchWorkflowKeepsProjectsAcrossRoundTrip(t *testing.T) {
 	} else if len(running) > 0 {
 		t.Skip("the switch guard sees a running Codex process; CI exercises the full round trip")
 	}
+	previous, err := data.Find("one")
+	if err != nil {
+		t.Fatal(err)
+	}
+	previousID := previous.ID
 	for _, target := range []string{"two", "one"} {
 		writeState(map[string]any{"app-server-projects-migration-by-host": migration, "unrelated": "preserved"})
 		result, err := runtime.switchAccount(t.Context(), "test", target, false, false)
@@ -88,6 +93,10 @@ func TestSwitchWorkflowKeepsProjectsAcrossRoundTrip(t *testing.T) {
 		if !result.Changed || result.ProjectMigration == nil || !result.ProjectMigration.ProjectionRestored {
 			t.Fatalf("switch did not restore project projection: %#v", result)
 		}
+		if result.PreviousProfileID != previousID {
+			t.Fatalf("previous account = %q, want %q", result.PreviousProfileID, previousID)
+		}
+		previousID = result.ProfileID
 		observation, err := runtime.switcher().Observe()
 		if err != nil || observation.Alias != target {
 			t.Fatalf("expected %s to be active: %#v, %v", target, observation, err)

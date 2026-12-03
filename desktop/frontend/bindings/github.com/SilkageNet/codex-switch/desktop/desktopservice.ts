@@ -9,12 +9,20 @@ import { Call as $Call, CancellablePromise as $CancellablePromise } from "@wails
 // @ts-ignore: Unused imports
 import * as app$0 from "../internal/app/models.js";
 
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
+import * as $models from "./models.js";
+
 export function ApplyPreferences(language: string, sequence: number): $CancellablePromise<void> {
     return $Call.ByID(4068580615, language, sequence);
 }
 
 export function AutoWakeEnabled(): $CancellablePromise<boolean> {
     return $Call.ByID(3490172755);
+}
+
+export function CurrentTrayOpening(): $CancellablePromise<$models.TrayOpening> {
+    return $Call.ByID(1971626426);
 }
 
 export function Dashboard(): $CancellablePromise<app$0.Dashboard> {
@@ -49,20 +57,36 @@ export function RefreshMinutes(): $CancellablePromise<number> {
     return $Call.ByID(82829749);
 }
 
+export function SaveWeeklyCard(encoded: string): $CancellablePromise<boolean> {
+    return $Call.ByID(1588035557, encoded);
+}
+
 export function SetAutoWake(enabled: boolean): $CancellablePromise<void> {
     return $Call.ByID(941542840, enabled);
+}
+
+export function SetQuickSwitch(enabled: boolean): $CancellablePromise<void> {
+    return $Call.ByID(4174041390, enabled);
 }
 
 export function SetRefreshMinutes(minutes: number): $CancellablePromise<void> {
     return $Call.ByID(1148994291, minutes);
 }
 
+export function SetUsageAlerts(enabled: boolean): $CancellablePromise<void> {
+    return $Call.ByID(1035305977, enabled);
+}
+
+export function SetUsageExcluded(id: string, excluded: boolean): $CancellablePromise<void> {
+    return $Call.ByID(228674312, id, excluded);
+}
+
 export function Switch(id: string, requestQuit: boolean): $CancellablePromise<app$0.DesktopSwitch> {
     return $Call.ByID(3088536049, id, requestQuit);
 }
 
-export function TrayAnchor(): $CancellablePromise<number> {
-    return $Call.ByID(149660396);
+export function UsageTools(): $CancellablePromise<$models.UsageToolsView> {
+    return $Call.ByID(1252233875);
 }
 
 export function Wake(id: string): $CancellablePromise<app$0.Dashboard> {

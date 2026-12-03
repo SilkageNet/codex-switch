@@ -1,80 +1,43 @@
 # Codex Switch desktop
 
-[Download the latest release](https://github.com/SilkageNet/codex-switch/releases/latest).
-Pick the desktop archive for your platform and verify it against
-`desktop-checksums.txt`.
+Download the matching `codex-switch-desktop_*` archive from
+[GitHub Releases](https://github.com/SilkageNet/codex-switch/releases/latest).
+Use `desktop-checksums.txt` to verify the archive.
 
 | Platform | Archive suffix | Requirements |
 | --- | --- | --- |
-| macOS on Apple Silicon | `darwin_arm64.zip` | macOS 13 or later |
-| macOS on Intel | `darwin_amd64.zip` | macOS 13 or later |
-| Windows x64 | `windows_amd64.zip` | WebView2 |
+| macOS, Apple Silicon | `darwin_arm64.zip` | macOS 13+ |
+| macOS, Intel | `darwin_amd64.zip` | macOS 13+ |
+| Windows x64 | `windows_amd64.zip` | WebView2 and the standalone Codex CLI |
 
-Desktop archives start with `codex-switch-desktop_`. macOS builds are ad-hoc
-signed. Linux and WSL use the [CLI](../README.md#install-the-cli).
+The app runs in the menu bar on macOS and the system tray on Windows.
+[CLI setup](../docs/cli.md) covers Linux and WSL2.
 
-## Get started
+## Accounts and usage
 
-1. Extract the archive and launch Codex Switch. It runs from the menu bar on
-   macOS and the system tray on Windows.
-2. Click **Add account**. Use **Import current** to save your existing Codex
-   login or **Browser sign-in** to add another account. Existing CLI profiles
-   are available automatically. Account switching uses the Codex file
-   credential store. Follow the setup prompt if the store needs to be enabled.
-3. Open the tray and use the **Switch account** icon in the account header.
-   Codex may need to close before switching.
+1. Open the tray and choose **Add account** to import the current login or sign in.
+2. Hover or select an avatar to inspect its quota. Select the logo for an overview.
+3. Use the switch icon in the account header to make it active. Codex may need to close.
 
-Live usage and browser sign-in require an official Codex CLI that the app can
-launch. On Windows, use the [standalone Codex CLI](https://learn.chatgpt.com/docs/codex/cli)
-if the CLI bundled in the Microsoft Store app is inaccessible. The Windows
-desktop app manages Windows accounts. Use the CLI inside WSL for WSL accounts.
+<img src="docs/account-usage.png" width="354" alt="Example account with quota bars, reset times, credits, and token activity">
 
-## Quota and settings
+The app refreshes saved accounts in the background. Each quota bar shows remaining
+quota, and a thin marker shows remaining time once the window is running. The
+refresh icon carries details if the last read failed.
 
-Click the menu-bar or tray icon to open the current account. On macOS the
-status item shows its tightest remaining quota as a percentage and progress bar.
-On Windows the icon has a quota ring, with the exact value in its tooltip.
-Click outside the panel or press Escape to dismiss it.
+## Handoff, alerts, and reports
 
-The account rail shows the current login first and marks it with a check.
-Hover or click another avatar to inspect its usage. Click the logo for the
-overview across accounts. The detail view shows reset times and credits when
-available. Token charts can switch between 7 and 14 days.
+- **Handoff** appears when the current account is low and another eligible account
+  has fresh quota. Choose candidates in Settings. After a successful desktop
+  switch, the account panel can take you back to the previous login.
+- **Quota alerts** are optional and cover low quota, backup quota recovery,
+  and expiring reset credits. Click a notification to open its account.
+- **Quick switch** opens from Overview. Enable the global shortcut in Settings
+  for Option–Command–K on macOS or Ctrl–Alt–K on Windows.
+- **Weekly report** opens from the Overview chart. Export a PNG with seven days
+  of recorded token activity and no account identifiers.
 
-<img src="docs/account-usage.png" width="354" alt="An example Codex account showing 5-hour and weekly quota, reset times, credits, and token activity"> <img src="docs/settings.png" width="354" alt="Codex Switch settings for language, appearance, refresh interval, and Auto Wake">
+**Auto Wake** is optional. It sends one small Codex request after a detected
+reset to start the window, using a small amount of quota.
 
-Both screenshots use synthetic account and usage data.
-
-Use **Refresh** for one account or refresh all accounts from **Overview**.
-Background refresh can run every 5, 15, 30, or 60 minutes while Codex Switch
-is open. The default is 15 minutes.
-
-The lightning icon appears in the account header when a quota window may need
-to start. **Wake** sends one minimal Codex request and uses a small amount of
-quota. **Auto Wake** is off by default. If enabled, it rechecks a detected
-reset and sends at most one request per account for that reset.
-
-## Build locally
-
-Use the Go toolchain declared in `desktop/go.mod` and Node 24 on the target OS.
-On macOS, install Xcode Command Line Tools.
-
-```sh
-cd desktop
-npm --prefix frontend ci --ignore-scripts
-node build.mjs
-node package.mjs
-```
-
-`build.mjs` regenerates the Wails bindings and creates `bin/Codex Switch.app`
-or `bin/Codex Switch.exe`. `package.mjs` archives the app with its dependency
-license notices. The separate desktop Go module keeps Wails dependencies
-outside the CLI dependency graph.
-
-The macOS build enables Wails' `private_mac_apis` tag so the desktop can show
-through the transparent area around the tray panel.
-
-For frontend development or screenshots with synthetic data, start
-`npm --prefix frontend run dev` and visit `/?preview`. The preview is excluded
-from the native app's production build. Run `npm --prefix frontend test` for
-quota-display tests.
+[Setup troubleshooting](../docs/troubleshooting.md) · [Build and test](../CONTRIBUTING.md#desktop)

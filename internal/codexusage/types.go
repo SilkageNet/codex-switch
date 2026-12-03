@@ -39,6 +39,14 @@ type RateLimitSnapshot struct {
 	RateLimitReachedType *string                    `json:"rateLimitReachedType,omitempty"`
 }
 
+func (rate RateLimitSnapshot) Blocked() bool {
+	return (rate.SpendControlReached != nil && *rate.SpendControlReached) ||
+		(rate.RateLimitReachedType != nil && *rate.RateLimitReachedType != "") ||
+		(rate.IndividualLimit != nil && rate.IndividualLimit.RemainingPercent <= 0) ||
+		(rate.Primary != nil && rate.Primary.UsedPercent >= 100) ||
+		(rate.Secondary != nil && rate.Secondary.UsedPercent >= 100)
+}
+
 type RateLimitWindow struct {
 	UsedPercent        int    `json:"usedPercent"`
 	WindowDurationMins *int64 `json:"windowDurationMins,omitempty"`

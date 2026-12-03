@@ -38,6 +38,7 @@ export interface accountView {
     "lastUsedAt"?: string;
     "usage"?: usageView | null;
     "wakeNotNeeded"?: boolean;
+    "quotaBlocked"?: boolean;
 }
 
 export interface usageView {

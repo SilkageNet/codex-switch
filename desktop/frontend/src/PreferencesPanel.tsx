@@ -2,6 +2,7 @@ import { useId } from 'react'
 import { Power } from 'lucide-react'
 import { t } from './format'
 import type { Preferences } from './preferences'
+import type { Account, UsageTools } from './usage'
 
 function PreferenceRow<T extends string | number>({
   title, value, options, change, disabled,
@@ -35,9 +36,25 @@ function PreferenceRow<T extends string | number>({
   )
 }
 
+function TogglePreference({ title, description, enabled, disabled, change }: {
+  title: string; description?: string; enabled?: boolean; disabled: boolean; change: (value: boolean) => void
+}) {
+  const descriptionId = useId()
+  return (
+    <label className="preference-row preference-switch">
+      <span>{title}{description && <small id={descriptionId}>{description}</small>}</span>
+      <input className="sr-only" type="checkbox" role="switch" checked={enabled === true}
+        aria-label={title} aria-describedby={description ? descriptionId : undefined}
+        disabled={disabled || enabled === undefined} onChange={(event) => change(event.target.checked)} />
+      <span className="preference-toggle" aria-hidden />
+    </label>
+  )
+}
+
 export function PreferencesPanel({
   value, change, autoWake, autoWakeSaving, changeAutoWake, refreshMinutes, refreshSaving,
-  changeRefreshMinutes, scheduleError, busy, quit,
+  changeRefreshMinutes, scheduleError, busy, quit, accounts, tools, toolsSaving,
+  setAlerts, setShortcut, setExcluded,
 }: {
   value: Preferences
   change: (value: Preferences) => void
@@ -50,11 +67,18 @@ export function PreferencesPanel({
   scheduleError: string
   busy: boolean
   quit: () => void
+  accounts: Account[]
+  tools?: UsageTools
+  toolsSaving: boolean
+  setAlerts: (enabled: boolean) => void
+  setShortcut: (enabled: boolean) => void
+  setExcluded: (id: string, excluded: boolean) => void
 }) {
   const system = t('System', '跟随系统')
-  const wakeDescription = useId()
+  const shortcut = /Mac/i.test(navigator.platform) ? '⌥⌘K' : 'Ctrl+Alt+K'
   return (
     <div className="preferences-panel">
+      {scheduleError && <p className="inline-error preferences-error" role="alert">{scheduleError}</p>}
       <div className="preferences-body">
         <PreferenceRow
           title={t('Language', '语言')}
@@ -75,20 +99,26 @@ export function PreferencesPanel({
           disabled={refreshMinutes === undefined || refreshSaving}
           change={changeRefreshMinutes}
         />
-        <label className="preference-row auto-wake-row">
-          <span>
-            {t('Auto Wake', '自动唤醒')}
-            <small id={wakeDescription}>
-              {t('Uses a little quota once after a detected reset.', '检测到重置后唤醒一次，消耗少量额度。')}
-            </small>
-          </span>
-          <input className="sr-only" type="checkbox" role="switch" checked={autoWake === true}
-            aria-label={t('Auto Wake', '自动唤醒')} aria-describedby={wakeDescription}
-            disabled={autoWakeSaving || autoWake === undefined}
-            onChange={(event) => changeAutoWake(event.target.checked)} />
-          <span className="preference-toggle" aria-hidden />
-        </label>
-        {scheduleError && <p className="inline-error" role="alert">{scheduleError}</p>}
+        <TogglePreference title={t('Quota alerts', '额度提醒')}
+          description={t('Low quota, recovery and expiring reset credits', '低额度、额度恢复和重置券到期')}
+          enabled={tools?.alerts} disabled={toolsSaving} change={setAlerts} />
+        <TogglePreference title={t('Quick switch', '键盘速切')} description={shortcut}
+          enabled={tools?.shortcut} disabled={toolsSaving} change={setShortcut} />
+        {accounts.length > 1 && tools && (
+          <details className="handoff-preferences">
+            <summary>{t('Handoff accounts', '接力候选')}</summary>
+            {accounts.map((account) => (
+              <label key={account.id}>
+                <span>{account.alias}</span>
+                <input type="checkbox" checked={!tools.excluded.includes(account.id)} disabled={toolsSaving}
+                  onChange={(event) => setExcluded(account.id, !event.target.checked)} />
+              </label>
+            ))}
+          </details>
+        )}
+        <TogglePreference title={t('Auto Wake', '自动唤醒')}
+          description={t('Uses a little quota once after a detected reset.', '检测到重置后唤醒一次，消耗少量额度。')}
+          enabled={autoWake} disabled={autoWakeSaving} change={changeAutoWake} />
       </div>
       <footer className="preferences-footer">
         <button type="button" className="button quiet" disabled={busy} onClick={quit}>

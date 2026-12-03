@@ -5,3 +5,9 @@ import * as DesktopService from "./desktopservice.js";
 export {
     DesktopService
 };
+
+export type {
+    TrayOpening,
+    UsagePace,
+    UsageToolsView
+} from "./models.js";
