@@ -50,8 +50,11 @@ jobs:
           test -z "$(git ls-files --others --exclude-standard frontend/bindings)"
       - run: go vet ./...
       - run: go test ./...
+      - name: Test Windows notification delivery and activation
+        if: runner.os == 'Windows'
         env:
-          CODEX_SWITCH_WINDOWS_SMOKE: ${{ runner.os == 'Windows' && '1' || '0' }}
+          CODEX_SWITCH_WINDOWS_SMOKE: '1'
+        run: go test -count=1 -run '^TestWindowsUsageNotificationActivation$' -v .
       - run: node package.mjs
       - uses: actions/upload-artifact@v7
         with:

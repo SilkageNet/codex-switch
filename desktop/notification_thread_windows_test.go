@@ -61,14 +61,12 @@ func TestWindowsUsageNotificationActivation(t *testing.T) {
 	}
 
 	const account = "synthetic-backup"
-	if os.Getenv("CODEX_SWITCH_WINDOWS_CLICK_TOAST") == "1" {
-		// Interactive Windows smoke test. Click the actual toast to continue.
-		if err := service.sendUsageAlert(usageAlert{
-			Kind: usageAlertRecovered, Account: account, Until: time.Now().Add(time.Hour).Unix(),
-		}); err != nil {
-			t.Fatalf("send Windows toast: %v", err)
-		}
-	} else {
+	if err := service.sendUsageAlert(usageAlert{
+		Kind: usageAlertRecovered, Account: account, Until: time.Now().Add(time.Hour).Unix(),
+	}); err != nil {
+		t.Fatalf("submit toast to Windows: %v", err)
+	}
+	if os.Getenv("CODEX_SWITCH_WINDOWS_CLICK_TOAST") != "1" {
 		// Headless CI exercises the native COM handler with the same activation
 		// payload the Windows shell passes when the notification is clicked.
 		payload, err := json.Marshal(notifications.NotificationPayload{

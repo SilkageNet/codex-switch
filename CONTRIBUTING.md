@@ -31,8 +31,8 @@ service definitions. For visual checks with synthetic data, run
 ### Windows notifications
 
 The Windows CI job runs a native COM activation test under a synthetic app name.
-It exercises enabling alerts, registering the toast class and routing a
-notification activation to the expected synthetic account.
+It enables alerts, registers the toast class, submits a real WinRT notification
+and routes a COM activation to the expected synthetic account.
 
 On a Windows test account with desktop notifications enabled, run this in
 `desktop` and click the test toast within 30 seconds:
