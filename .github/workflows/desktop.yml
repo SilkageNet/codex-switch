@@ -55,9 +55,25 @@ jobs:
         env:
           CODEX_SWITCH_WINDOWS_SMOKE: '1'
         run: go test -count=1 -run '^TestWindowsUsageNotificationActivation$' -v .
+      - name: Exercise native desktop replacement and relaunch
+        env:
+          CODEX_SWITCH_UPDATE_SMOKE: '1'
+        run: go test -count=1 -run '^TestNativeUpdateRoundTrip$' -v ./internal/appupdate
+      - name: Verify Windows version resource
+        if: runner.os == 'Windows'
+        env:
+          RELEASE_VERSION: ${{ inputs.version }}
+        shell: pwsh
+        run: |
+          $expected = $env:RELEASE_VERSION
+          if (-not $expected) { $expected = (Get-Content frontend/package.json | ConvertFrom-Json).version + '-dev' }
+          $actual = (Get-Item 'bin/Codex Switch.exe').VersionInfo.ProductVersion
+          if ($actual -ne $expected) { throw "Version resource is '$actual', expected '$expected'" }
       - run: node package.mjs
       - uses: actions/upload-artifact@v7
         with:
           name: desktop-${{ matrix.target }}
-          path: desktop/bin/codex-switch-desktop_*.zip
+          path: |
+            desktop/bin/codex-switch-desktop_*.zip
+            desktop/bin/codex-switch-update_*.zip
           if-no-files-found: error

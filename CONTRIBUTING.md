@@ -28,6 +28,15 @@ The build regenerates Wails bindings. Commit binding changes with their Go
 service definitions. For visual checks with synthetic data, run
 `npm --prefix frontend run dev` and open `/?preview&handoff` or `/?preview&many`.
 
+### Release versions
+
+The release workflow passes the Git tag version to the desktop build and
+packaging scripts. Local builds use a `-dev` suffix. Stable builds expose the
+same version in Settings and in the platform's application metadata. Desktop
+releases publish both the install archives and the matching
+`codex-switch-update_*` payloads. CI publishes the draft once all packages
+and their attestations are ready.
+
 ### Windows notifications
 
 The Windows CI job runs a native COM activation test under a synthetic app name.

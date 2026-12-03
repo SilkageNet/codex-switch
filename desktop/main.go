@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"os"
 	"path/filepath"
 	"sync"
 	"sync/atomic"
@@ -18,6 +19,7 @@ import (
 	"github.com/wailsapp/wails/v3/pkg/application"
 	"github.com/wailsapp/wails/v3/pkg/events"
 	"github.com/wailsapp/wails/v3/pkg/services/notifications"
+	"github.com/wailsapp/wails/v3/pkg/updater"
 )
 
 //go:embed all:frontend/dist
@@ -28,6 +30,7 @@ var version = "dev"
 func init() {
 	application.RegisterEvent[TrayOpening]("tray-opened")
 	application.RegisterEvent[application.Void]("usage-updated")
+	application.RegisterEvent[application.Void]("app-update-changed")
 }
 
 type TrayOpening struct {
@@ -37,6 +40,7 @@ type TrayOpening struct {
 }
 
 type DesktopService struct {
+	updates             *appUpdates
 	options             core.Options
 	foreground          sync.Mutex
 	mutating            sync.Mutex
@@ -181,12 +185,20 @@ func (service *DesktopService) run(action func() error) error {
 		return errors.New("another operation is in progress")
 	}
 	defer service.foreground.Unlock()
+	if service.updates != nil && service.updates.snapshot().Phase == "restarting" {
+		return errors.New("Codex Switch is restarting")
+	}
 	service.mutating.Lock()
 	defer service.mutating.Unlock()
 	return action()
 }
 
 func main() {
+	updater.HandleHelperMode()
+	if len(os.Args) == 2 && os.Args[1] == "--version" {
+		fmt.Println(version)
+		return
+	}
 	paths, err := config.ResolvePaths("")
 	if err != nil {
 		log.Fatal(err)
@@ -239,6 +251,9 @@ func main() {
 		},
 	})
 	service.app, service.window = app, w
+	service.updates = newAppUpdates(app.Updater, filepath.Join(paths.Root, "desktop-updates.v1.json"), func() {
+		w.EmitEvent("app-update-changed")
+	})
 	service.openQuickSwitch = func() { go openPanel("", true) }
 	service.notifications.OnNotificationResponse(func(result notifications.NotificationResult) {
 		if id := usageNotificationAccount(result); id != "" {
@@ -247,8 +262,8 @@ func main() {
 	})
 	service.hideWindow = func() {
 		visibilityEpoch.Add(1)
-		service.trayOpening.Store(nil)
 		w.Hide()
+		service.trayOpening.Store(nil)
 	}
 	service.quitApp = app.Quit
 	toggle := func() {
@@ -263,7 +278,9 @@ func main() {
 		visibilityEpoch.Add(1)
 		anchor := tray.position(w)
 		opening := TrayOpening{Anchor: anchor, AccountID: account, Find: find}
-		service.trayOpening.Store(&opening)
+		if !service.markTrayOpening(&opening) {
+			return
+		}
 		w.Show()
 		w.Focus()
 		w.EmitEvent("tray-opened", opening)
@@ -321,6 +338,7 @@ func main() {
 				}
 			}
 			go service.runUsageAlerts(ctx)
+			go service.runAppUpdates(ctx)
 			_, _ = service.Dashboard()
 			service.refreshInBackground(ctx, func() { w.EmitEvent("usage-updated") })
 		}()

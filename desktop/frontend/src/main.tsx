@@ -34,6 +34,7 @@ import { Overview } from './Overview'
 import { AccountRail } from './AccountRail'
 import { AccountForm } from './AccountForm'
 import { PreferencesPanel } from './PreferencesPanel'
+import { UpdatePreferences, type UpdateBackend } from './UpdatePreferences'
 import { AccountFinder } from './AccountFinder'
 import { AccountHandoff } from './AccountHandoff'
 import { renderWeeklyCard, WeeklyReport } from './WeeklyReport'
@@ -47,7 +48,7 @@ type Sheet = {
   needsExit?: boolean
 }
 type SwitchReply = { status: string; message?: string }
-type Backend = {
+type Backend = UpdateBackend & {
   Dashboard(): Promise<Board>
   Refresh(id: string): Promise<Board>
   Wake(id: string): Promise<Board>
@@ -834,6 +835,7 @@ function App() {
               changeRefreshMinutes={(value) => void changeRefreshMinutes(value)}
               scheduleError={scheduleError}
               busy={!!busy}
+              updates={<UpdatePreferences backend={backend} busy={!!busy} preview={isPreview} />}
               accounts={accounts}
               tools={usageTools}
               toolsSaving={toolsSaving}

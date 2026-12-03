@@ -384,6 +384,16 @@ button:disabled {
 .preference-switch input:disabled + .preference-toggle {
   opacity: .45;
 }
+.update-preference {
+  grid-template-columns: minmax(0, 1fr) auto;
+  border-block-start: 1px solid var(--rule);
+  padding-block: 5px;
+}
+.update-version { min-width: 0; }
+.version-number { color: var(--muted); font-variant-numeric: tabular-nums; }
+.update-version small:not(:empty) { display: block; font-size: 10px; color: var(--muted); }
+.update-version small[data-error="true"] { color: var(--low); }
+.update-actions .button { font-size: 11px; white-space: nowrap; }
 .preferences-footer {
   display: flex;
   flex: none;

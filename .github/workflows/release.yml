@@ -63,13 +63,16 @@ jobs:
           merge-multiple: true
       - name: Checksum desktop archives
         working-directory: desktop-assets
-        run: sha256sum codex-switch-desktop_*.zip > desktop-checksums.txt
+        run: sha256sum codex-switch-{desktop,update}_*.zip > desktop-checksums.txt
       - uses: actions/attest@v4
         with:
           subject-path: desktop-assets/*
-      - name: Attach desktop packages
+      - name: Attach desktop packages and publish release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_REPO: ${{ github.repository }}
           TAG: ${{ github.ref_name }}
-        run: gh release upload "$TAG" desktop-assets/*
+        run: |
+          test "$(gh release view "$TAG" --json isDraft --jq .isDraft)" = true
+          gh release upload "$TAG" desktop-assets/* --clobber
+          gh release edit "$TAG" --draft=false --verify-tag

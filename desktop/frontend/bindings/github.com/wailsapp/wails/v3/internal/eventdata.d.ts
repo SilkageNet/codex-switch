@@ -12,6 +12,7 @@ import type * as main$0 from "../../../../SilkageNet/codex-switch/desktop/models
 declare module "@wailsio/runtime" {
     namespace Events {
         interface CustomEvents {
+            "app-update-changed": void;
             "tray-opened": main$0.TrayOpening;
             "usage-updated": void;
         }
