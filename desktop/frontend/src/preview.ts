@@ -1,4 +1,4 @@
-import type { Board, Usage, UsageTools } from './usage'
+import type { Board, ResetReminder, Usage, UsageTools } from './usage'
 import type { AppUpdateStatus } from '../bindings/github.com/SilkageNet/codex-switch/desktop'
 
 const now = Date.now()
@@ -61,9 +61,17 @@ const board: Board = {
   ],
 }
 
+if (previewParams.has('reset')) {
+  const weekly = board.accounts[0].usage?.rateLimits?.rateLimits?.secondary
+  if (weekly) {
+    weekly.usedPercent = 0
+    weekly.resetsAt = unix + 7 * 86400
+  }
+}
+
 let simulatedQuitFailure = true
 const tools: UsageTools = {
-  alerts: false, shortcut: false, excluded: [], previousId: '', switchedTo: '',
+  alerts: false, resetReminder: 'off', shortcut: false, excluded: [], previousId: '', switchedTo: '',
   pace: previewParams.has('handoff')
     ? { personal: [{ minutes: 300, resetsAt: unix + 8350, usedPerHour: 8.2, exhaustsAt: unix + 5268 }] }
     : {},
@@ -99,6 +107,9 @@ export const preview = {
   },
   async UsageTools() {
     return structuredClone(tools)
+  },
+  async SetResetReminder(scope: ResetReminder) {
+    tools.resetReminder = scope
   },
   async SetUsageAlerts(enabled: boolean) {
     tools.alerts = enabled

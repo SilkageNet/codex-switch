@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"syscall"
 	"testing"
 	"time"
@@ -46,32 +47,36 @@ func TestWindowsUsageNotificationActivation(t *testing.T) {
 		notifications: notifications.New(), alertWake: make(chan struct{}, 1),
 		executeNotification: newNotificationExecutor(t.Context()),
 	}
-	clicked := make(chan string, 1)
+	clicked := make(chan TrayOpening, 1)
 	service.notifications.OnNotificationResponse(func(result notifications.NotificationResult) {
 		select {
-		case clicked <- usageNotificationAccount(result):
+		case clicked <- usageNotificationOpening(result):
 		default:
 		}
 	})
-	if err := service.SetUsageAlerts(true); err != nil {
-		t.Fatalf("enable Windows quota alerts: %v", err)
+	if err := service.SetResetReminder(resetReminderAll); err != nil {
+		t.Fatalf("enable Windows reset reminders: %v", err)
 	}
-	if !service.usageTools.view().Alerts {
-		t.Fatal("Windows quota alerts were not enabled")
+	if service.usageTools.view().ResetReminder != resetReminderAll {
+		t.Fatal("Windows reset reminders were not enabled")
 	}
 
 	const account = "synthetic-backup"
-	if err := service.sendUsageAlert(usageAlert{
-		Kind: usageAlertRecovered, Account: account, Until: time.Now().Add(time.Hour).Unix(),
-	}); err != nil {
+	now := time.Now()
+	alert := usageAlert{
+		Kind: usageAlertReset, Account: account, Alias: "Sample", Cycle: now.Unix(),
+		Until: now.Add(time.Hour).Unix(), Windows: [2]resetWindowNotice{
+			{Minutes: quotaResetShort, Remaining: 100}, {Minutes: quotaResetWeekly, Remaining: 98},
+		},
+	}
+	if err := service.sendUsageAlert(alert); err != nil {
 		t.Fatalf("submit toast to Windows: %v", err)
 	}
 	if os.Getenv("CODEX_SWITCH_WINDOWS_CLICK_TOAST") != "1" {
 		// Headless CI exercises the native COM handler with the same activation
 		// payload the Windows shell passes when the notification is clicked.
 		payload, err := json.Marshal(notifications.NotificationPayload{
-			Action:  notifications.DefaultActionIdentifier,
-			Options: notifications.NotificationOptions{Data: map[string]interface{}{"accountId": account}},
+			Action: notifications.DefaultActionIdentifier, Options: usageNotificationOptions(alert, false),
 		})
 		if err != nil {
 			t.Fatal(err)
@@ -104,8 +109,8 @@ func TestWindowsUsageNotificationActivation(t *testing.T) {
 	}
 	select {
 	case got := <-clicked:
-		if got != account {
-			t.Fatalf("notification opens %q, want %q", got, account)
+		if got.AccountID != account || got.ResetAt != alert.Cycle || !slices.Equal(got.ResetWindows, []int64{quotaResetShort, quotaResetWeekly}) {
+			t.Fatalf("notification opens the wrong account or quota windows: %+v", got)
 		}
 	case <-time.After(30 * time.Second):
 		t.Fatal("Windows activation did not reach the account router")

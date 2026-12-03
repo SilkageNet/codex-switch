@@ -89,6 +89,10 @@ export function SetRefreshMinutes(minutes: number): $CancellablePromise<void> {
     return $Call.ByID(1148994291, minutes);
 }
 
+export function SetResetReminder(scope: string): $CancellablePromise<void> {
+    return $Call.ByID(2582230412, scope);
+}
+
 export function SetUsageAlerts(enabled: boolean): $CancellablePromise<void> {
     return $Call.ByID(1035305977, enabled);
 }

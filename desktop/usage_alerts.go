@@ -15,27 +15,34 @@ const (
 	usageAlertLow       usageAlertKind = "low"
 	usageAlertRecovered usageAlertKind = "recovered"
 	usageAlertCredit    usageAlertKind = "credit"
+	usageAlertReset     usageAlertKind = "reset"
 )
 
 type usageAlert struct {
-	Kind    usageAlertKind `json:"kind"`
-	Account string         `json:"account"`
-	Until   int64          `json:"until"`
+	Kind    usageAlertKind       `json:"kind"`
+	Account string               `json:"account"`
+	Until   int64                `json:"until"`
+	Cycle   int64                `json:"cycle,omitempty"`
+	Alias   string               `json:"alias,omitempty"`
+	Windows [2]resetWindowNotice `json:"windows,omitzero"`
 }
 
 func (alert usageAlert) id() string {
+	if alert.Kind == usageAlertReset {
+		return fmt.Sprintf("codex-switch-reset-%s-%d-%d", alert.Account, alert.Cycle, alert.Windows[0].Minutes)
+	}
 	return fmt.Sprintf("codex-switch-%s-%s-%d", alert.Kind, alert.Account, alert.Until)
 }
 
 func (store *usageTools) pending(now time.Time) ([]usageAlert, error) {
 	store.mu.Lock()
 	defer store.mu.Unlock()
-	if !store.state.Alerts {
-		return nil, nil
-	}
 	count := len(store.state.Pending)
 	store.state.Pending = slices.DeleteFunc(store.state.Pending, func(alert usageAlert) bool {
-		return alert.Until <= now.Unix()
+		if alert.Kind == usageAlertReset {
+			return alert.Until <= now.Unix() || !resetReminderEnabled(store.state.ResetReminder, true)
+		}
+		return alert.Until <= now.Unix() || !store.state.Alerts
 	})
 	store.dirty = store.dirty || len(store.state.Pending) != count
 	if store.dirty {

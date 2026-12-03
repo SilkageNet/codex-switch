@@ -23,12 +23,13 @@ export function quotaWindowLabel(window: Window) {
   return duration(window.windowDurationMins)
 }
 
-function QuotaReadout({ name, window, now, fetchedAt, fresh, pace }: {
-  name: string; window: Window; now: number; fetchedAt?: number; fresh: boolean; pace?: UsagePace[] | null
+function QuotaReadout({ name, window, now, fetchedAt, fresh, pace, justReset }: {
+  name: string; window: Window; now: number; fetchedAt?: number; fresh: boolean; pace?: UsagePace[] | null; justReset?: boolean
 }) {
   const value = remaining(window)
   const reset = window.resetsAt || null
-  const pending = fetchedAt != null && provisionalWindow(window, fetchedAt)
+  const pending = fetchedAt != null && (provisionalWindow(window, fetchedAt) ||
+    (fresh && window.usedPercent === 0 && (!reset || reset * 1000 <= fetchedAt)))
   const mark = !fresh || fetchedAt == null ? null : remainingWindowTime(window, now, fetchedAt)
   const projection = mark == null ? undefined : pace?.find((reading) =>
     reading.minutes === window.windowDurationMins && reading.resetsAt === reset)
@@ -40,10 +41,14 @@ function QuotaReadout({ name, window, now, fetchedAt, fresh, pace }: {
   const forecast = end && end * 1000 > now
     ? t(`Estimated to run out ${absolute(end)}`, `预计 ${absolute(end)} 用尽`)
     : undefined
-  const meterHint = mark == null ? undefined : [
-    t(`${Math.round(mark)}% of window time left`, `窗口剩余时间 ${Math.round(mark)}%`),
+  const timeHint = mark == null ? undefined : t(
+    `${Math.round(mark)}% of window time left`, `窗口剩余时间 ${Math.round(mark)}%`,
+  )
+  const meterHint = [
+    justReset && t('Recently reset', '近期已重置'),
+    timeHint,
     paceHint, forecast,
-  ].filter(Boolean).join(' · ')
+  ].filter(Boolean).join(' · ') || undefined
   return (
     <div className={`quota-readout${value <= lowQuotaThreshold ? ' low' : ''}`}>
       <div className="readout-header">
@@ -54,6 +59,7 @@ function QuotaReadout({ name, window, now, fetchedAt, fresh, pace }: {
       </div>
       <span
         className="quota-meter"
+        data-just-reset={justReset || undefined}
         role="meter"
         aria-label={name}
         aria-valuemin={0}
@@ -65,7 +71,7 @@ function QuotaReadout({ name, window, now, fetchedAt, fresh, pace }: {
         <span style={{ width: `${value}%` }} />
         {mark != null && <i className="quota-time-mark" style={{ left: `${mark}%` }} aria-hidden />}
       </span>
-      {pending ? <div className="quota-reset">{t('Window not started', '额度窗口待启动')}</div> : reset && (
+      {pending ? <div className="quota-reset">{t('Waiting to start', '待开始')}</div> : reset && (
         <div className="quota-reset" title={absolute(reset)}>
           <span>{t('Reset', '重置')}</span>
           <time dateTime={new Date(reset * 1000).toISOString()}>
@@ -192,8 +198,8 @@ function AccountCredits({ account, now }: { account: Account; now: number }) {
   )
 }
 
-export function UsageHUD({ account, now, range, handoff, fresh, pace }: {
-  account: Account; now: number; range: TokenRange; handoff?: ReactNode; fresh: boolean; pace?: UsagePace[] | null
+export function UsageHUD({ account, now, range, handoff, fresh, pace, resetWindows }: {
+  account: Account; now: number; range: TokenRange; handoff?: ReactNode; fresh: boolean; pace?: UsagePace[] | null; resetWindows?: number[]
 }) {
   const usage = account.usage
   const fetchedAt = parseDate(usage?.fetchedAt)?.valueOf()
@@ -211,7 +217,8 @@ export function UsageHUD({ account, now, range, handoff, fresh, pace }: {
     <section className="hud-body" aria-label={t(`${account.alias} usage`, `${account.alias}用量`)}>
       <div className="quota-grid" role="group" aria-label={t('Remaining quota', '剩余额度')}>
         {primaryRows.map(({ name, window }, index) => (
-          <QuotaReadout key={index} name={name} window={window} now={now} fetchedAt={fetchedAt} fresh={fresh} pace={pace} />
+          <QuotaReadout key={index} name={name} window={window} now={now} fetchedAt={fetchedAt} fresh={fresh} pace={pace}
+            justReset={window.windowDurationMins != null && resetWindows?.includes(window.windowDurationMins)} />
         ))}
         {!primaryRows.length && !extras.length && (
           <div className="usage-empty">{t('No quota data', '暂无额度')}</div>

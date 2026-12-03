@@ -97,7 +97,15 @@ func (service *DesktopService) refreshDueAccounts(ctx context.Context, notify fu
 	for _, account := range view.Accounts {
 		usage := account.Usage
 		refresh := usage == nil || usageRefreshDue(now, usage.FetchedAt, usage.ErrorAt, service.refreshInterval())
-		if !refresh && !service.autoWake.enabled() {
+		lastAttempt := time.Time{}
+		if usage != nil {
+			lastAttempt = usage.FetchedAt
+			if usage.ErrorAt.After(lastAttempt) {
+				lastAttempt = usage.ErrorAt
+			}
+		}
+		probe := !refresh && service.usageTools.resetProbe(account.ID, account.Active, now, lastAttempt, false)
+		if !refresh && !probe && !service.autoWake.enabled() {
 			continue
 		}
 		if ctx.Err() != nil || !service.foreground.TryLock() {
@@ -107,6 +115,9 @@ func (service *DesktopService) refreshDueAccounts(ctx context.Context, notify fu
 		service.foreground.Unlock()
 		if !locked {
 			return
+		}
+		if probe {
+			refresh = service.usageTools.resetProbe(account.ID, account.Active, now, lastAttempt, true)
 		}
 		queried := service.refreshAndMaybeWake(ctx, view, account.ID, refresh, notify)
 		service.mutating.Unlock()

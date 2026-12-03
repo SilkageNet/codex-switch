@@ -42,6 +42,9 @@ release package. Update the standalone CLI separately with `codex-switch update`
   switch, the account panel can take you back to the previous login.
 - **Quota alerts** are optional and cover low quota, backup quota recovery,
   and expiring reset credits. Click a notification to open its account.
+- **Reset reminders** can follow the current account or all accounts. These
+  silent notifications confirm weekly quota resets and 5-hour resets after the
+  previous allowance was exhausted. Click to highlight the reset quota bars.
 - **Quick switch** opens from Overview. Enable the global shortcut in Settings
   for Option–Command–K on macOS or Ctrl–Alt–K on Windows.
 - **Weekly report** opens from the Overview chart. Export a PNG with seven days
