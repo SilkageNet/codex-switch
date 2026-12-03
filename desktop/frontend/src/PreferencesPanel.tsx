@@ -2,7 +2,7 @@ import { useId, type ReactNode } from 'react'
 import { Power } from 'lucide-react'
 import { t } from './format'
 import type { Preferences } from './preferences'
-import type { Account, UsageTools } from './usage'
+import type { Account, ResetReminder, UsageTools } from './usage'
 
 function PreferenceRow<T extends string | number>({
   title, value, options, change, disabled,
@@ -54,7 +54,7 @@ export function TogglePreference({ title, description, enabled, disabled, change
 export function PreferencesPanel({
   value, change, autoWake, autoWakeSaving, changeAutoWake, refreshMinutes, refreshSaving,
   changeRefreshMinutes, scheduleError, busy, quit, accounts, tools, toolsSaving,
-  setAlerts, setShortcut, setExcluded, updates,
+  setAlerts, setResetReminder, setShortcut, setExcluded, updates,
 }: {
   value: Preferences
   change: (value: Preferences) => void
@@ -71,6 +71,7 @@ export function PreferencesPanel({
   tools?: UsageTools
   toolsSaving: boolean
   setAlerts: (enabled: boolean) => void
+  setResetReminder: (scope: ResetReminder) => void
   setShortcut: (enabled: boolean) => void
   setExcluded: (id: string, excluded: boolean) => void
   updates: ReactNode
@@ -103,6 +104,17 @@ export function PreferencesPanel({
         <TogglePreference title={t('Quota alerts', '额度提醒')}
           description={t('Low quota, recovery and expiring reset credits', '低额度、额度恢复和重置券到期')}
           enabled={tools?.alerts} disabled={toolsSaving} change={setAlerts} />
+        <PreferenceRow<ResetReminder>
+          title={t('Reset reminders', '重置提醒')}
+          value={tools?.resetReminder ?? 'off'}
+          options={[
+            ['off', t('Off', '关闭')],
+            ['current', t('Current', '当前账号')],
+            ['all', t('All', '全部账号')],
+          ]}
+          disabled={!tools || toolsSaving}
+          change={setResetReminder}
+        />
         <TogglePreference title={t('Quick switch', '键盘速切')} description={shortcut}
           enabled={tools?.shortcut} disabled={toolsSaving} change={setShortcut} />
         {accounts.length > 1 && tools && (

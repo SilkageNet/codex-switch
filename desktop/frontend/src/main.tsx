@@ -26,9 +26,9 @@ import {
   Zap,
 } from 'lucide-react'
 import { Events } from '@wailsio/runtime'
-import { DesktopService } from '../bindings/github.com/SilkageNet/codex-switch/desktop'
+import { DesktopService, type TrayOpening } from '../bindings/github.com/SilkageNet/codex-switch/desktop'
 import { age, setLanguage, t } from './format'
-import { nextAccount, parseDate, quotaIsFresh, weeklyUsage, type Board, type UsageTools } from './usage'
+import { nextAccount, parseDate, quotaIsFresh, weeklyUsage, type Board, type ResetReminder, type UsageTools } from './usage'
 import { UsageHUD, type TokenRange } from './UsageHUD'
 import { Overview } from './Overview'
 import { AccountRail } from './AccountRail'
@@ -58,6 +58,7 @@ type Backend = UpdateBackend & {
   SetRefreshMinutes(minutes: number): Promise<void>
   UsageTools(): Promise<UsageTools>
   SetUsageAlerts(enabled: boolean): Promise<void>
+  SetResetReminder(scope: ResetReminder): Promise<void>
   SetUsageExcluded(id: string, excluded: boolean): Promise<void>
   SetQuickSwitch(enabled: boolean): Promise<void>
   SaveWeeklyCard(encoded: string): Promise<boolean>
@@ -71,7 +72,8 @@ const nativeBackend: Backend = {
   ...DesktopService,
   UsageTools: async () => {
     const tools = await DesktopService.UsageTools()
-    return { ...tools, excluded: tools.excluded ?? [], pace: tools.pace ?? {} }
+    const resetReminder = tools.resetReminder === 'current' || tools.resetReminder === 'all' ? tools.resetReminder : 'off'
+    return { ...tools, resetReminder, excluded: tools.excluded ?? [], pace: tools.pace ?? {} }
   },
   Dashboard: async () => {
     const view = await DesktopService.Dashboard()
@@ -181,6 +183,11 @@ function App() {
   const [sheet, setSheet] = useState<Sheet | null>(null)
   const [page, setPage] = useState<Page>({ kind: 'current' })
   const [openings, setOpenings] = useState(0)
+  const [resetNotice, setResetNotice] = useState<{ id: string; windows: number[]; cycle?: number }>(() =>
+    isPreview && new URLSearchParams(location.search).has('reset')
+      ? { id: 'personal', windows: [10080], cycle: Math.floor(Date.now() / 1000) - 60 }
+      : { id: '', windows: [] },
+  )
   const [trayAnchor, setTrayAnchor] = useState(isPreview ? 117 : 0)
   const [tokenDays, setTokenDays] = useState<TokenRange['days']>(14)
   const tokenRange: TokenRange = { days: tokenDays, setDays: setTokenDays }
@@ -207,6 +214,7 @@ function App() {
   const login = useRef<{ cancel?: () => void }>(null)
   const read = useRef(0)
   const returnFocus = useRef<HTMLElement>(null)
+  const deferredReset = useRef<TrayOpening | null>(null)
   const sheetOpen = sheet !== null
   const showAccountForm = sheet?.kind === 'add' || sheet?.kind === 'import'
   const showSettings = page.kind === 'settings' && !showAccountForm
@@ -363,14 +371,34 @@ function App() {
     else navigate({ kind: 'current' })
   }
 
-  const resetOnOpen = useEffectEvent(({ anchor, accountId, find }: { anchor: number; accountId?: string; find?: boolean }) => {
+  useEffect(() => {
+    if (!resetNotice.id) return
+    const until = window.setTimeout(() => setResetNotice({ id: '', windows: [] }), 4800)
+    return () => window.clearTimeout(until)
+  }, [resetNotice])
+
+  const resetOnOpen = useEffectEvent((opening: TrayOpening) => {
+    const { anchor, accountId, find, resetWindows, resetAt } = opening
     setTrayAnchor(anchor)
+    if (sheetLocked && accountId && resetAt) {
+      deferredReset.current = opening
+      return
+    }
     if (!sheetLocked) {
+      deferredReset.current = null
       navigate(find ? { kind: 'find' } : accountId ? { kind: 'account', id: accountId } : { kind: 'current' })
       setOpenings((count) => count + 1)
+      const timely = resetAt && Date.now() - resetAt * 1000 < 2 * 3600 * 1000
+      setResetNotice(timely
+        ? { id: accountId ?? '', windows: resetWindows ?? [], cycle: resetAt }
+        : { id: '', windows: [] })
     }
     if (!op.current) void load(true)
   })
+
+  useEffect(() => {
+    if (!sheetOpen && deferredReset.current) resetOnOpen(deferredReset.current)
+  }, [sheetOpen])
 
   useEffect(() => {
     let awaitingAnchor = !isPreview
@@ -840,6 +868,7 @@ function App() {
               tools={usageTools}
               toolsSaving={toolsSaving}
               setAlerts={(value) => void changeUsageTools(() => backend.SetUsageAlerts(value))}
+              setResetReminder={(value) => void changeUsageTools(() => backend.SetResetReminder(value))}
               setShortcut={(value) => void changeUsageTools(() => backend.SetQuickSwitch(value))}
               setExcluded={(id, excluded) => void changeUsageTools(() => backend.SetUsageExcluded(id, excluded))}
               quit={() => {
@@ -923,6 +952,9 @@ function App() {
                   ) : viewed ? (
                     <UsageHUD key={viewed.id} account={viewed} now={now} range={tokenRange}
                       fresh={quotaIsFresh(viewed.usage, now, cadence)} pace={usageTools?.pace[viewed.id]}
+                      resetWindows={resetNotice.id === viewed.id &&
+                        resetNotice.cycle != null && snapshot && snapshot.getTime() >= resetNotice.cycle * 1000
+                        ? resetNotice.windows : undefined}
                       handoff={(next || previous) && (
                         <AccountHandoff next={next} previous={previous} select={chooseAccount} disabled={!!busy} />
                       )} />

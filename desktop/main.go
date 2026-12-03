@@ -34,9 +34,11 @@ func init() {
 }
 
 type TrayOpening struct {
-	Anchor    int    `json:"anchor"`
-	AccountID string `json:"accountId,omitempty"`
-	Find      bool   `json:"find,omitempty"`
+	Anchor       int     `json:"anchor"`
+	AccountID    string  `json:"accountId,omitempty"`
+	Find         bool    `json:"find,omitempty"`
+	ResetWindows []int64 `json:"resetWindows,omitempty"`
+	ResetAt      int64   `json:"resetAt,omitempty"`
 }
 
 type DesktopService struct {
@@ -221,10 +223,10 @@ func main() {
 	defer cancel()
 	service.executeNotification = newNotificationExecutor(ctx)
 	var visibilityEpoch atomic.Uint64
-	var showPanel atomic.Pointer[func(string, bool)]
-	openPanel := func(account string, find bool) {
+	var showPanel atomic.Pointer[func(TrayOpening)]
+	openPanel := func(opening TrayOpening) {
 		if show := showPanel.Load(); show != nil {
-			(*show)(account, find)
+			(*show)(opening)
 		}
 	}
 	app := application.New(application.Options{
@@ -235,7 +237,7 @@ func main() {
 		OnShutdown: cancel,
 		SingleInstance: &application.SingleInstanceOptions{
 			UniqueID:               fmt.Sprintf("net.silkage.codex-switch.%x", sha256.Sum256([]byte(paths.Root))),
-			OnSecondInstanceLaunch: func(application.SecondInstanceData) { openPanel("", false) },
+			OnSecondInstanceLaunch: func(application.SecondInstanceData) { openPanel(TrayOpening{}) },
 		},
 		Mac: application.MacOptions{ActivationPolicy: application.ActivationPolicyAccessory},
 	})
@@ -254,10 +256,10 @@ func main() {
 	service.updates = newAppUpdates(app.Updater, filepath.Join(paths.Root, "desktop-updates.v1.json"), func() {
 		w.EmitEvent("app-update-changed")
 	})
-	service.openQuickSwitch = func() { go openPanel("", true) }
+	service.openQuickSwitch = func() { go openPanel(TrayOpening{Find: true}) }
 	service.notifications.OnNotificationResponse(func(result notifications.NotificationResult) {
-		if id := usageNotificationAccount(result); id != "" {
-			go openPanel(id, false)
+		if opening := usageNotificationOpening(result); opening.AccountID != "" {
+			go openPanel(opening)
 		}
 	})
 	service.hideWindow = func() {
@@ -270,14 +272,13 @@ func main() {
 		if w.IsVisible() {
 			service.hideWindow()
 		} else {
-			openPanel("", false)
+			openPanel(TrayOpening{})
 		}
 	}
 	tray := newTray(app, toggle)
-	show := func(account string, find bool) {
+	show := func(opening TrayOpening) {
 		visibilityEpoch.Add(1)
-		anchor := tray.position(w)
-		opening := TrayOpening{Anchor: anchor, AccountID: account, Find: find}
+		opening.Anchor = tray.position(w)
 		if !service.markTrayOpening(&opening) {
 			return
 		}
@@ -332,7 +333,7 @@ func main() {
 				}
 			}
 			service.usagePreferenceMu.Unlock()
-			if tools.Alerts {
+			if tools.Alerts || resetReminderEnabled(tools.ResetReminder, true) {
 				if err := service.startUsageNotifications(); err != nil {
 					log.Printf("start usage notifications: %v", err)
 				}

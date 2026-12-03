@@ -117,8 +117,10 @@ export function trend(buckets: Bucket[] | null | undefined, end: Date, days = 14
 }
 
 export type UsagePace = { minutes: number; resetsAt: number; usedPerHour: number; exhaustsAt?: number }
+export type ResetReminder = 'off' | 'current' | 'all'
 export type UsageTools = {
   alerts: boolean
+  resetReminder: ResetReminder
   shortcut: boolean
   excluded: string[]
   previousId: string

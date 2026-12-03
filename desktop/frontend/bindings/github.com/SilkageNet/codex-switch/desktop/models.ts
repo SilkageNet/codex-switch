@@ -14,6 +14,8 @@ export interface TrayOpening {
     "anchor": number;
     "accountId"?: string;
     "find"?: boolean;
+    "resetWindows"?: number[] | null;
+    "resetAt"?: number;
 }
 
 export interface UsagePace {
@@ -25,6 +27,7 @@ export interface UsagePace {
 
 export interface UsageToolsView {
     "alerts": boolean;
+    "resetReminder": string;
     "shortcut": boolean;
     "excluded": string[] | null;
     "previousId": string;

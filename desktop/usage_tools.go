@@ -5,6 +5,7 @@ import (
 	"errors"
 	"log"
 	"os"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -22,12 +23,13 @@ const (
 )
 
 type UsageToolsView struct {
-	Alerts     bool                   `json:"alerts"`
-	Shortcut   bool                   `json:"shortcut"`
-	Excluded   []string               `json:"excluded"`
-	PreviousID string                 `json:"previousId"`
-	SwitchedTo string                 `json:"switchedTo"`
-	Pace       map[string][]UsagePace `json:"pace"`
+	Alerts        bool                   `json:"alerts"`
+	ResetReminder string                 `json:"resetReminder"`
+	Shortcut      bool                   `json:"shortcut"`
+	Excluded      []string               `json:"excluded"`
+	PreviousID    string                 `json:"previousId"`
+	SwitchedTo    string                 `json:"switchedTo"`
+	Pace          map[string][]UsagePace `json:"pace"`
 }
 
 type UsagePace struct {
@@ -38,16 +40,19 @@ type UsagePace struct {
 }
 
 type usageToolsState struct {
-	Alerts     bool                    `json:"alerts,omitempty"`
-	Shortcut   bool                    `json:"shortcut,omitempty"`
-	Excluded   map[string]bool         `json:"excluded,omitempty"`
-	PreviousID string                  `json:"previousId,omitempty"`
-	SwitchedTo string                  `json:"switchedTo,omitempty"`
-	Accounts   map[string]usageReading `json:"accounts,omitempty"`
-	Pending    []usageAlert            `json:"pending,omitempty"`
+	Alerts             bool                    `json:"alerts,omitempty"`
+	ResetReminder      string                  `json:"resetReminder,omitempty"`
+	ResetReminderSince int64                   `json:"resetReminderSince,omitempty"`
+	Shortcut           bool                    `json:"shortcut,omitempty"`
+	Excluded           map[string]bool         `json:"excluded,omitempty"`
+	PreviousID         string                  `json:"previousId,omitempty"`
+	SwitchedTo         string                  `json:"switchedTo,omitempty"`
+	Accounts           map[string]usageReading `json:"accounts,omitempty"`
+	Pending            []usageAlert            `json:"pending,omitempty"`
 }
 
 type usageReading struct {
+	ResetWindows  map[int64]resetBaseline      `json:"resetWindows,omitempty"`
 	Windows       map[int64]usageWindowHistory `json:"windows,omitempty"`
 	CreditsQueued map[int64]bool               `json:"notified,omitempty"`
 }
@@ -80,6 +85,9 @@ func loadUsageTools(path string) *usageTools {
 	} else if !errors.Is(err, os.ErrNotExist) {
 		log.Printf("read usage tools: %v", err)
 	}
+	if !resetReminderEnabled(store.state.ResetReminder, true) {
+		store.state.ResetReminder = resetReminderOff
+	}
 	if store.state.Excluded == nil {
 		store.state.Excluded = make(map[string]bool)
 	}
@@ -106,7 +114,7 @@ func (store *usageTools) view() UsageToolsView {
 	store.mu.Lock()
 	defer store.mu.Unlock()
 	view := UsageToolsView{
-		Alerts: store.state.Alerts, Shortcut: store.state.Shortcut,
+		Alerts: store.state.Alerts, Shortcut: store.state.Shortcut, ResetReminder: store.state.ResetReminder,
 		PreviousID: store.state.PreviousID, SwitchedTo: store.state.SwitchedTo,
 		Excluded: []string{}, Pace: make(map[string][]UsagePace),
 	}
@@ -169,7 +177,9 @@ func (store *usageTools) setAlerts(enabled bool) error {
 	previous, pending := store.state.Alerts, store.state.Pending
 	store.state.Alerts = enabled
 	if !enabled {
-		store.state.Pending = nil
+		store.state.Pending = slices.DeleteFunc(slices.Clone(pending), func(alert usageAlert) bool {
+			return alert.Kind != usageAlertReset
+		})
 	}
 	if err := store.save(); err != nil {
 		store.state.Alerts = previous
@@ -199,9 +209,10 @@ func (store *usageTools) observe(view core.Dashboard, now time.Time, interval ti
 	defer store.mu.Unlock()
 	var alerts []usageAlert
 	changed := false
+	trackResets := resetReminderEnabled(store.state.ResetReminder, true)
 	for _, account := range view.Accounts {
 		usage := account.Usage
-		if usage == nil || usage.Error != "" || usage.FetchedAt.After(now) ||
+		if usage == nil || usage.Status == "unavailable" || usage.Error != "" || usage.FetchedAt.After(now) ||
 			now.Sub(usage.FetchedAt) > interval+2*time.Minute {
 			continue
 		}
@@ -214,12 +225,24 @@ func (store *usageTools) observe(view core.Dashboard, now time.Time, interval ti
 			state.Windows = make(map[int64]usageWindowHistory)
 		}
 		var lowUntil, recoveredUntil int64
+		reset := usageAlert{Kind: usageAlertReset, Account: account.ID}
+		resetCount := 0
+		remind := resetReminderEnabled(store.state.ResetReminder, account.Active)
 		remaining := 100
 		for _, window := range []*codexusage.RateLimitWindow{rate.Primary, rate.Secondary} {
 			if window == nil {
 				continue
 			}
 			remaining = min(remaining, 100-window.UsedPercent)
+			if trackResets {
+				notice, cycle, recorded := state.observeQuotaReset(window, usage.FetchedAt, now, store.state.ResetReminderSince, remind)
+				changed = changed || recorded
+				if cycle > 0 && (resetCount == 0 || reset.Windows[0].Minutes != notice.Minutes) {
+					reset.Windows[resetCount] = notice
+					reset.Cycle = max(reset.Cycle, cycle)
+					resetCount++
+				}
+			}
 			if window.WindowDurationMins == nil || *window.WindowDurationMins <= 0 ||
 				window.ResetsAt == nil || *window.ResetsAt <= now.Unix() {
 				continue
@@ -234,15 +257,20 @@ func (store *usageTools) observe(view core.Dashboard, now time.Time, interval ti
 				if events.low {
 					lowUntil = max(lowUntil, *window.ResetsAt)
 				}
-				if events.recovered {
+				if events.recovered && state.ResetWindows[minutes].Announced != history.ResetAt {
 					recoveredUntil = max(recoveredUntil, *window.ResetsAt)
 				}
 			}
 		}
+		if resetCount > 0 {
+			reset.Alias = notificationAlias(account.Alias)
+			reset.Until = time.Unix(reset.Cycle, 0).Add(resetReminderMaxAge).Unix()
+			alerts = append(alerts, reset)
+		}
 		if store.state.Alerts {
 			if lowUntil > 0 {
 				alerts = append(alerts, usageAlert{Kind: usageAlertLow, Account: account.ID, Until: lowUntil})
-			} else if recoveredUntil > 0 && !account.Active && !store.state.Excluded[account.ID] &&
+			} else if resetCount == 0 && recoveredUntil > 0 && !account.Active && !store.state.Excluded[account.ID] &&
 				!rate.Blocked() && remaining >= readyUsageRemaining {
 				alerts = append(alerts, usageAlert{Kind: usageAlertRecovered, Account: account.ID, Until: recoveredUntil})
 			}

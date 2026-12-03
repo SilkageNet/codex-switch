@@ -5,10 +5,13 @@ import (
 	"context"
 	"encoding/base64"
 	"errors"
+	"fmt"
 	"image/png"
 	"log"
 	"path/filepath"
+	"strconv"
 	"strings"
+	"time"
 
 	"github.com/SilkageNet/codex-switch/internal/atomicfile"
 	"github.com/wailsapp/wails/v3/pkg/application"
@@ -30,25 +33,29 @@ func (service *DesktopService) startUsageNotifications() error {
 	return nil
 }
 
+func (service *DesktopService) authorizeUsageNotifications() error {
+	if err := service.startUsageNotifications(); err != nil {
+		return err
+	}
+	service.nativePrompt.Store(true)
+	defer service.nativePrompt.Store(false)
+	return service.executeNotification(func() error {
+		allowed, err := service.notifications.RequestNotificationAuthorization()
+		if err != nil {
+			return err
+		}
+		if !allowed {
+			return errors.New("notification permission is disabled in your system settings")
+		}
+		return nil
+	})
+}
+
 func (service *DesktopService) SetUsageAlerts(enabled bool) error {
 	service.usagePreferenceMu.Lock()
 	defer service.usagePreferenceMu.Unlock()
 	if enabled {
-		if err := service.startUsageNotifications(); err != nil {
-			return err
-		}
-		service.nativePrompt.Store(true)
-		defer service.nativePrompt.Store(false)
-		if err := service.executeNotification(func() error {
-			allowed, err := service.notifications.RequestNotificationAuthorization()
-			if err != nil {
-				return err
-			}
-			if !allowed {
-				return errors.New("notification permission is disabled in your system settings")
-			}
-			return nil
-		}); err != nil {
+		if err := service.authorizeUsageNotifications(); err != nil {
 			return err
 		}
 	}
@@ -61,31 +68,97 @@ func (service *DesktopService) SetUsageAlerts(enabled bool) error {
 	return nil
 }
 
+func (service *DesktopService) SetResetReminder(scope string) error {
+	service.usagePreferenceMu.Lock()
+	defer service.usagePreferenceMu.Unlock()
+	if resetReminderEnabled(scope, true) {
+		if err := service.authorizeUsageNotifications(); err != nil {
+			return err
+		}
+	}
+	return service.usageTools.setResetReminder(scope, time.Now())
+}
+
 func (service *DesktopService) sendUsageAlert(alert usageAlert) error {
 	if err := service.startUsageNotifications(); err != nil {
 		return err
 	}
-	title, body := usageAlertText(alert.Kind, service.chinese.Load())
+	options := usageNotificationOptions(alert, service.chinese.Load())
 	return service.executeNotification(func() error {
-		return service.notifications.SendNotification(notifications.NotificationOptions{
-			ID:    alert.id(),
-			Title: title, Body: body,
-			Data:  map[string]interface{}{"accountId": alert.Account},
-			Sound: &notifications.NotificationSound{Silent: true},
-		})
+		return service.notifications.SendNotification(options)
 	})
 }
 
-func usageNotificationAccount(result notifications.NotificationResult) string {
-	if result.Error != nil || result.Response.ActionIdentifier != notifications.DefaultActionIdentifier {
-		return ""
+func usageNotificationOptions(alert usageAlert, chinese bool) notifications.NotificationOptions {
+	title, body := usageAlertText(alert, chinese)
+	data := map[string]any{"accountId": alert.Account}
+	if alert.Kind == usageAlertReset {
+		var windows []string
+		for _, window := range alert.Windows {
+			if window.Minutes != 0 {
+				windows = append(windows, strconv.FormatInt(window.Minutes, 10))
+			}
+		}
+		data["resetWindows"] = strings.Join(windows, ",")
+		data["resetAt"] = strconv.FormatInt(alert.Cycle, 10)
 	}
-	id, _ := result.Response.UserInfo["accountId"].(string)
-	return id
+	return notifications.NotificationOptions{
+		ID: alert.id(), Title: title, Body: body, Data: data,
+		Sound: &notifications.NotificationSound{Silent: true},
+	}
 }
 
-func usageAlertText(kind usageAlertKind, chinese bool) (title, body string) {
-	switch kind {
+func usageNotificationOpening(result notifications.NotificationResult) TrayOpening {
+	if result.Error != nil || result.Response.ActionIdentifier != notifications.DefaultActionIdentifier {
+		return TrayOpening{}
+	}
+	id, _ := result.Response.UserInfo["accountId"].(string)
+	opening := TrayOpening{AccountID: id}
+	if id == "" {
+		return opening
+	}
+	cycle, _ := result.Response.UserInfo["resetAt"].(string)
+	opening.ResetAt, _ = strconv.ParseInt(cycle, 10, 64)
+	payload, _ := result.Response.UserInfo["resetWindows"].(string)
+	for _, part := range strings.Split(payload, ",") {
+		switch part {
+		case "300":
+			opening.ResetWindows = append(opening.ResetWindows, quotaResetShort)
+		case "10080":
+			opening.ResetWindows = append(opening.ResetWindows, quotaResetWeekly)
+		}
+	}
+	return opening
+}
+
+func usageAlertText(alert usageAlert, chinese bool) (title, body string) {
+	switch alert.Kind {
+	case usageAlertReset:
+		account := notificationAlias(alert.Alias)
+		var windows []string
+		for _, window := range alert.Windows {
+			switch window.Minutes {
+			case quotaResetShort:
+				if chinese {
+					windows = append(windows, fmt.Sprintf("5 小时剩余 %d%%", window.Remaining))
+				} else {
+					windows = append(windows, fmt.Sprintf("5-hour quota %d%% left", window.Remaining))
+				}
+			case quotaResetWeekly:
+				if chinese {
+					windows = append(windows, fmt.Sprintf("7 天剩余 %d%%", window.Remaining))
+				} else {
+					windows = append(windows, fmt.Sprintf("7-day quota %d%% left", window.Remaining))
+				}
+			}
+		}
+		if account != "" {
+			windows = append([]string{account}, windows...)
+		}
+		if chinese {
+			return "额度回来了 ✨", strings.Join(windows, " · ")
+		}
+		return "Your quota is back ✨", strings.Join(windows, " · ")
 	case usageAlertLow:
 		if chinese {
 			return "Codex 额度偏低", "打开 Codex Switch 查看可接力的账号。"

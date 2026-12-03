@@ -592,6 +592,15 @@ main {
   height: 9px;
   border: 1px solid var(--meter-outline);
 }
+.quota-readout .quota-meter[data-just-reset] {
+  outline: 1px solid var(--signal);
+  outline-offset: 2px;
+  animation: reset-meter 450ms cubic-bezier(.2, .75, .25, 1) both;
+}
+@keyframes reset-meter {
+  from { outline-offset: 5px; }
+  to { outline-offset: 2px; }
+}
 .quota-meter > span {
   display: block;
   height: 100%;
