@@ -11,16 +11,13 @@ import {
 } from 'node:fs'
 import { basename, dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { version } from './version.mjs'
 
 const root = dirname(fileURLToPath(import.meta.url))
 const windows = process.platform === 'win32'
 const mac = process.platform === 'darwin'
 const bin = join(root, 'bin')
-const version =
-  process.env.CODEX_SWITCH_APP_VERSION ||
-  JSON.parse(readFileSync(join(root, 'frontend/package.json'), 'utf8')).version
 const target = `${windows ? 'windows' : process.platform}_${process.arch === 'x64' ? 'amd64' : process.arch}`
-if (!/^\d+\.\d+\.\d+(?:-[a-z\d.-]+)?$/i.test(version)) throw new Error('Invalid app version')
 if (!windows && !mac) throw new Error('Desktop release packaging currently supports macOS and Windows')
 
 function collect(licenses, name, dir) {
@@ -83,11 +80,20 @@ function packageApp(staging) {
   }
 
   const app = mac ? 'Codex Switch.app' : 'Codex Switch.exe'
+  const executable = mac ? join(bin, app, 'Contents/MacOS/codex-switch-app') : join(bin, app)
+  const builtVersion = execFileSync(executable, ['--version'], { encoding: 'utf8' }).trim()
+  if (builtVersion !== version) throw new Error(`Built version ${builtVersion} does not match package version ${version}`)
   cpSync(join(bin, app), join(staging, app), { recursive: true, verbatimSymlinks: true })
   const archive = join(bin, `codex-switch-desktop_${version}_${target}.zip`)
   if (mac) execFileSync('ditto', ['-c', '-k', '--sequesterRsrc', staging, archive], { stdio: 'inherit' })
   else execFileSync('tar.exe', ['-a', '-cf', archive, '-C', staging, '.'], { stdio: 'inherit' })
   console.log(`Packaged ${basename(archive)}`)
+
+  // The native updater accepts one top-level executable or app bundle.
+  const update = join(bin, `codex-switch-update_${version}_${target}.zip`)
+  if (mac) execFileSync('ditto', ['-c', '-k', '--keepParent', '--norsrc', join(bin, app), update], { stdio: 'inherit' })
+  else execFileSync('tar.exe', ['-a', '-cf', update, '-C', bin, app], { stdio: 'inherit' })
+  console.log(`Packaged ${basename(update)}`)
 }
 
 const staging = mkdtempSync(join(bin, 'package-'))

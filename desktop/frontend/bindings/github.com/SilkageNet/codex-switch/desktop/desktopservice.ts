@@ -13,12 +13,20 @@ import * as app$0 from "../internal/app/models.js";
 // @ts-ignore: Unused imports
 import * as $models from "./models.js";
 
+export function AppUpdateStatus(): $CancellablePromise<$models.AppUpdateStatus> {
+    return $Call.ByID(1843552503);
+}
+
 export function ApplyPreferences(language: string, sequence: number): $CancellablePromise<void> {
     return $Call.ByID(4068580615, language, sequence);
 }
 
 export function AutoWakeEnabled(): $CancellablePromise<boolean> {
     return $Call.ByID(3490172755);
+}
+
+export function CheckAppUpdate(): $CancellablePromise<void> {
+    return $Call.ByID(3317130267);
 }
 
 export function CurrentTrayOpening(): $CancellablePromise<$models.TrayOpening> {
@@ -39,6 +47,10 @@ export function HideHUD(): $CancellablePromise<void> {
 
 export function Import(alias: string): $CancellablePromise<void> {
     return $Call.ByID(895583060, alias);
+}
+
+export function InstallAppUpdate(): $CancellablePromise<void> {
+    return $Call.ByID(3104827530);
 }
 
 export function Login(alias: string, id: string): $CancellablePromise<void> {
@@ -63,6 +75,10 @@ export function SaveWeeklyCard(encoded: string): $CancellablePromise<boolean> {
 
 export function SetAutoWake(enabled: boolean): $CancellablePromise<void> {
     return $Call.ByID(941542840, enabled);
+}
+
+export function SetAutomaticUpdates(enabled: boolean): $CancellablePromise<void> {
+    return $Call.ByID(3895853020, enabled);
 }
 
 export function SetQuickSwitch(enabled: boolean): $CancellablePromise<void> {

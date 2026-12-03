@@ -25,6 +25,16 @@ The app refreshes saved accounts in the background. Each quota bar shows remaini
 quota, and a thin marker shows remaining time once the window is running. The
 refresh icon carries details if the last read failed.
 
+## Updates
+
+Settings shows the desktop version and lets you check for and install new stable
+releases. The app also checks shortly after launch and every 12 hours while it
+runs. Enable **Automatic updates** to install and restart Codex Switch when the
+tray is closed and account operations have finished.
+
+The desktop updater verifies the SHA-256 reported by GitHub for the matching
+release package. Update the standalone CLI separately with `codex-switch update`.
+
 ## Handoff, alerts, and reports
 
 - **Handoff** appears when the current account is low and another eligible account

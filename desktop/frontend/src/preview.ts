@@ -1,4 +1,5 @@
 import type { Board, Usage, UsageTools } from './usage'
+import type { AppUpdateStatus } from '../bindings/github.com/SilkageNet/codex-switch/desktop'
 
 const now = Date.now()
 const unix = Math.floor(now / 1000)
@@ -68,6 +69,8 @@ const tools: UsageTools = {
     : {},
 }
 
+let updateStatus: AppUpdateStatus = { version: '0.8.0', phase: 'idle', automatic: false, supported: true }
+
 export const preview = {
   async Dashboard() {
     return structuredClone(board)
@@ -113,6 +116,18 @@ export const preview = {
     link.href = `data:image/png;base64,${encoded}`
     link.click()
     return true
+  },
+  async AppUpdateStatus() {
+    return { ...updateStatus }
+  },
+  async CheckAppUpdate() {
+    updateStatus = { ...updateStatus, phase: 'available', latest: '0.9.0' }
+  },
+  async InstallAppUpdate() {
+    updateStatus = { ...updateStatus, version: '0.9.0', phase: 'current', latest: undefined }
+  },
+  async SetAutomaticUpdates(automatic: boolean) {
+    updateStatus = { ...updateStatus, automatic }
   },
   async AutoWakeEnabled() {
     return localStorage.getItem('codex-switch.preview.auto-wake') === 'true'

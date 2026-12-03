@@ -1,4 +1,4 @@
-import { useId } from 'react'
+import { useId, type ReactNode } from 'react'
 import { Power } from 'lucide-react'
 import { t } from './format'
 import type { Preferences } from './preferences'
@@ -36,7 +36,7 @@ function PreferenceRow<T extends string | number>({
   )
 }
 
-function TogglePreference({ title, description, enabled, disabled, change }: {
+export function TogglePreference({ title, description, enabled, disabled, change }: {
   title: string; description?: string; enabled?: boolean; disabled: boolean; change: (value: boolean) => void
 }) {
   const descriptionId = useId()
@@ -54,7 +54,7 @@ function TogglePreference({ title, description, enabled, disabled, change }: {
 export function PreferencesPanel({
   value, change, autoWake, autoWakeSaving, changeAutoWake, refreshMinutes, refreshSaving,
   changeRefreshMinutes, scheduleError, busy, quit, accounts, tools, toolsSaving,
-  setAlerts, setShortcut, setExcluded,
+  setAlerts, setShortcut, setExcluded, updates,
 }: {
   value: Preferences
   change: (value: Preferences) => void
@@ -73,6 +73,7 @@ export function PreferencesPanel({
   setAlerts: (enabled: boolean) => void
   setShortcut: (enabled: boolean) => void
   setExcluded: (id: string, excluded: boolean) => void
+  updates: ReactNode
 }) {
   const system = t('System', '跟随系统')
   const shortcut = /Mac/i.test(navigator.platform) ? '⌥⌘K' : 'Ctrl+Alt+K'
@@ -119,6 +120,7 @@ export function PreferencesPanel({
         <TogglePreference title={t('Auto Wake', '自动唤醒')}
           description={t('Uses a little quota once after a detected reset.', '检测到重置后唤醒一次，消耗少量额度。')}
           enabled={autoWake} disabled={autoWakeSaving} change={changeAutoWake} />
+        {updates}
       </div>
       <footer className="preferences-footer">
         <button type="button" className="button quiet" disabled={busy} onClick={quit}>
