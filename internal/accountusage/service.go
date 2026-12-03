@@ -44,10 +44,11 @@ type Service struct {
 }
 
 type Result struct {
-	ProfileID string              `json:"profileId"`
-	Snapshot  codexusage.Snapshot `json:"snapshot,omitempty"`
-	Error     string              `json:"error,omitempty"`
-	Attempts  int                 `json:"attempts,omitempty"`
+	ProfileID  string              `json:"profileId"`
+	Snapshot   codexusage.Snapshot `json:"snapshot,omitempty"`
+	Error      string              `json:"error,omitempty"`
+	QueryError error               `json:"-"`
+	Attempts   int                 `json:"attempts,omitempty"`
 }
 
 type queryResult struct {
@@ -105,6 +106,7 @@ func (service Service) Refresh(ctx context.Context, profileIDs []string) (map[st
 		entry := Result{ProfileID: result.profileID, Attempts: result.attempts}
 		if result.err != nil {
 			entry.Error = result.err.Error()
+			entry.QueryError = result.err
 		} else {
 			entry.Snapshot = result.snapshot
 		}

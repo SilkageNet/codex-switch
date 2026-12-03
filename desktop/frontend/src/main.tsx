@@ -509,7 +509,7 @@ function App() {
   }
 
   async function submitWake() {
-    if (!target || target.wakeNotNeeded) return
+    if (!target || target.wakeNotNeeded || target.wakePending) return
     await action('wake', async () => {
       commit(await backend.Wake(target.id))
       closeSheet()
@@ -646,8 +646,9 @@ function App() {
               )}
               {showAccountDetails && viewed && !viewed.wakeNotNeeded && board?.codexBinary && (
                 <button type="button" className="icon-button account-wake"
-                  title={t('Wake account', '唤醒账号')}
-                  aria-label={t('Wake account', '唤醒账号')} aria-expanded={sheet?.kind === 'wake'} disabled={!!busy}
+                  title={viewed.wakePending ? t('Checking quota window…', '正在确认额度窗口…') : t('Wake account', '唤醒账号')}
+                  aria-label={viewed.wakePending ? t('Checking quota window…', '正在确认额度窗口…') : t('Wake account', '唤醒账号')}
+                  aria-expanded={sheet?.kind === 'wake'} disabled={!!busy || viewed.wakePending}
                   onClick={() => sheet?.kind === 'wake' ? closeSheet() : open({ kind: 'wake', id: viewed.id })}>
                   <Zap size={15} aria-hidden />
                 </button>
@@ -759,7 +760,7 @@ function App() {
                     ? t('The quota windows are already running.', '额度窗口已经开始计时。')
                     : t('Start an idle window with one request. Uses a small amount of quota.', '发送一次请求以启动空闲窗口，会消耗少量额度。')}</p>
                   <div className="action-buttons">
-                    <button className="button primary" disabled={!!busy || !target || target.wakeNotNeeded}
+                    <button className="button primary" disabled={!!busy || !target || target.wakeNotNeeded || target.wakePending}
                       onClick={() => void submitWake()}>
                       {busy === 'wake' ? <LoaderCircle size={14} className="spin" /> : <Zap size={14} />}
                       {busy === 'wake' ? t('Waking…', '正在唤醒…') : t('Wake', '唤醒')}

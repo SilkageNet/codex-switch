@@ -163,7 +163,7 @@ func TestRunnerWakeReportsCompletedRequestWhenUsageVerificationFails(t *testing.
 	runner := helperRunnerMode(t, false, true)
 	runner.Wake = true
 	_, updated, err := runner.Query(context.Background(), testAuth("account-a", "refresh-old", "2026-08-20T00:00:00Z"))
-	if err == nil || !strings.Contains(err.Error(), "minimal Codex request completed but usage verification failed") {
+	if !errors.Is(err, ErrWakeVerification) || !strings.Contains(err.Error(), "minimal Codex request completed but usage verification failed") {
 		t.Fatalf("unexpected wake verification error: %v", err)
 	}
 	if !strings.Contains(string(updated), "refresh-new") {

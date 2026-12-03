@@ -60,11 +60,15 @@ func (service *DesktopService) SetRefreshMinutes(minutes int) error {
 		return err
 	}
 	service.refreshMins.Store(int32(minutes))
+	service.signalRefresh()
+	return nil
+}
+
+func (service *DesktopService) signalRefresh() {
 	select {
 	case service.refreshChange <- struct{}{}:
 	default:
 	}
-	return nil
 }
 
 func (service *DesktopService) refreshInBackground(ctx context.Context, notify func()) {
@@ -79,11 +83,23 @@ func (service *DesktopService) refreshInBackground(ctx context.Context, notify f
 	defer ticks.Stop()
 	for {
 		service.refreshDueAccounts(ctx, notify)
+		var wakeTimer *time.Timer
+		var wakeTick <-chan time.Time
+		if delay := service.nextWakeRefresh(time.Now()); delay > 0 {
+			wakeTimer = time.NewTimer(delay)
+			wakeTick = wakeTimer.C
+		}
 		select {
 		case <-ctx.Done():
-			return
 		case <-ticks.C:
 		case <-service.refreshChange:
+		case <-wakeTick:
+		}
+		if wakeTimer != nil {
+			wakeTimer.Stop()
+		}
+		if ctx.Err() != nil {
+			return
 		}
 	}
 }
@@ -105,7 +121,8 @@ func (service *DesktopService) refreshDueAccounts(ctx context.Context, notify fu
 			}
 		}
 		probe := !refresh && service.usageTools.resetProbe(account.ID, account.Active, now, lastAttempt, false)
-		if !refresh && !probe && !service.autoWake.enabled() {
+		confirmWake := account.WakePending && service.wakeRefreshDue(account.ID, now, false)
+		if !refresh && !probe && !confirmWake && !service.autoWake.enabled() {
 			continue
 		}
 		if ctx.Err() != nil || !service.foreground.TryLock() {
@@ -119,7 +136,10 @@ func (service *DesktopService) refreshDueAccounts(ctx context.Context, notify fu
 		if probe {
 			refresh = service.usageTools.resetProbe(account.ID, account.Active, now, lastAttempt, true)
 		}
-		queried := service.refreshAndMaybeWake(ctx, view, account.ID, refresh, notify)
+		if confirmWake {
+			confirmWake = service.wakeRefreshDue(account.ID, time.Now(), true)
+		}
+		queried := service.refreshAndMaybeWake(ctx, view, account.ID, refresh, confirmWake, notify)
 		service.mutating.Unlock()
 		if queried {
 			// Leave foreground actions free to run between background accounts.
@@ -132,17 +152,24 @@ func (service *DesktopService) refreshDueAccounts(ctx context.Context, notify fu
 	}
 }
 
-func (service *DesktopService) refreshAndMaybeWake(ctx context.Context, view core.Dashboard, id string, refresh bool, notify func()) bool {
-	if refresh {
+func (service *DesktopService) refreshAndMaybeWake(ctx context.Context, view core.Dashboard, id string, refresh, confirmWake bool, notify func()) bool {
+	if refresh || confirmWake {
 		updated, err := service.options.DesktopRefreshInBackground(ctx, id)
 		if err != nil || ctx.Err() != nil {
+			if confirmWake && ctx.Err() == nil {
+				notify()
+			}
 			return true
 		}
 		view = updated
 		_, _ = service.dashboardResult(view, nil)
 		notify()
+		if confirmWake {
+			service.recordWakeObservation(view, id)
+			return true
+		}
 	}
-	if !service.autoWake.enabled() || ctx.Err() != nil {
+	if !service.autoWake.enabled() || ctx.Err() != nil || service.wakeRefreshPending(id, time.Now(), time.Time{}) {
 		return refresh
 	}
 	candidate := wakeReadingFrom(view, id)
@@ -164,17 +191,9 @@ func (service *DesktopService) refreshAndMaybeWake(ctx context.Context, view cor
 	if !confirmedIdle(due, candidate, wakeReadingFrom(rechecked, id)) || !service.autoWake.enabled() || ctx.Err() != nil {
 		return true
 	}
-	result, err := service.options.DesktopWake(ctx, id)
-	if err != nil {
+	if _, err := service.wakeAccount(ctx, id); err != nil {
 		log.Printf("auto wake: %v", err)
 		_, _ = service.Dashboard()
-	} else {
-		_, _ = service.dashboardResult(result, nil)
-		// Acknowledge any new started window promptly. A request used to
-		// start a window often still rounds to zero percent used.
-		if _, err := service.autoWake.observe(id, wakeReadingFrom(result, id)); err != nil {
-			log.Printf("record auto wake result: %v", err)
-		}
 	}
 	notify()
 	return true

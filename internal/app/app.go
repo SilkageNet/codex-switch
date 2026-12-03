@@ -65,6 +65,7 @@ type accountView struct {
 	LastUsedAt      time.Time  `json:"lastUsedAt,omitempty"`
 	Usage           *usageView `json:"usage,omitempty"`
 	WakeNotNeeded   bool       `json:"wakeNotNeeded,omitempty"`
+	WakePending     bool       `json:"wakePending,omitempty"`
 	QuotaBlocked    bool       `json:"quotaBlocked,omitempty"`
 }
 
@@ -1157,6 +1158,9 @@ func (runtime runtimeState) wakeAccount(ctx context.Context, version, id string)
 		return err
 	}
 	if result := results[id]; result.Error != "" {
+		if errors.Is(result.QueryError, codexusage.ErrWakeVerification) {
+			return result.QueryError
+		}
 		return errors.New(result.Error)
 	}
 	return nil
