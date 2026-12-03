@@ -39,6 +39,7 @@ type Result struct {
 	StateRepaired      bool   `json:"stateRepaired"`
 	ProfileID          string `json:"profileId"`
 	Alias              string `json:"alias"`
+	PreviousProfileID  string `json:"-"`
 }
 
 var ErrCodexRunning = errors.New("codex is still running")
@@ -146,7 +147,10 @@ func (service Service) Use(alias string, allowRunning bool) (Result, error) {
 	if err := os.Remove(service.Paths.Journal); err != nil && !errors.Is(err, os.ErrNotExist) {
 		return Result{}, fmt.Errorf("auth switched but journal cleanup failed: %w", err)
 	}
-	return Result{Changed: true, CredentialsUpdated: credentialsUpdated, StateRepaired: snapshot.state.ActiveProfileID != target.ID, ProfileID: target.ID, Alias: target.Alias}, nil
+	return Result{
+		Changed: true, CredentialsUpdated: credentialsUpdated, StateRepaired: snapshot.state.ActiveProfileID != target.ID,
+		ProfileID: target.ID, Alias: target.Alias, PreviousProfileID: snapshot.observation.ProfileID,
+	}, nil
 }
 
 func (service Service) Deactivate(allowRunning bool) error {

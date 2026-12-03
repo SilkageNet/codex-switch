@@ -34,8 +34,11 @@ type Dashboard struct {
 }
 
 type DesktopSwitch struct {
-	Status  string `json:"status"`
-	Message string `json:"message,omitempty"`
+	Status            string `json:"status"`
+	Message           string `json:"message,omitempty"`
+	Changed           bool   `json:"-"`
+	ProfileID         string `json:"-"`
+	PreviousProfileID string `json:"-"`
 }
 
 const DesktopRefreshInterval = 15 * time.Minute
@@ -345,7 +348,10 @@ func (options Options) DesktopSwitchAccount(ctx context.Context, id string, requ
 	if err != nil {
 		return DesktopSwitch{}, err
 	}
-	return DesktopSwitch{Status: "done", Message: result.Warning}, nil
+	return DesktopSwitch{
+		Status: "done", Message: result.Warning, Changed: result.Changed,
+		ProfileID: result.ProfileID, PreviousProfileID: result.PreviousProfileID,
+	}, nil
 }
 
 func quitAndWait(ctx context.Context, requestQuit func(context.Context) error) error {

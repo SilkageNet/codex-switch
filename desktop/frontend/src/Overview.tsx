@@ -1,10 +1,13 @@
 import { Avatar } from './AccountRail'
 import { t } from './format'
 import { quotaWindowLabel, TokenActivity, type TokenRange } from './UsageHUD'
-import { combineActivity, lowQuotaThreshold, remaining, tightestQuota, type Account } from './usage'
+import { combineActivity, lowQuotaThreshold, remaining, tightestQuota, trend, type Account } from './usage'
 
-export function Overview({ accounts, now, range, select }: { accounts: Account[]; now: number; range: TokenRange; select: (id: string) => void }) {
+export function Overview({ accounts, now, range, select, weekly }: {
+  accounts: Account[]; now: number; range: TokenRange; select: (id: string) => void; weekly: () => void
+}) {
   const { lifetime, daily } = combineActivity(accounts)
+  const end = new Date(now)
   if (!accounts.length) return <div className="empty">{t('No accounts', '暂无账号')}</div>
   return (
     <section className="overview">
@@ -27,7 +30,8 @@ export function Overview({ accounts, now, range, select }: { accounts: Account[]
           )
         })}
       </div>
-      <TokenActivity tokens={lifetime} daily={daily} end={new Date(now)} range={range} />
+      <TokenActivity tokens={lifetime} daily={daily} end={end} range={range}
+        onReport={trend(daily, end, 7).length ? weekly : undefined} />
     </section>
   )
 }

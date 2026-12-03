@@ -88,14 +88,11 @@ func newWakeReading(fetchedAt time.Time, limits *codexusage.RateLimits) wakeRead
 	if rate == nil {
 		return reading
 	}
-	reading.Blocked = (rate.SpendControlReached != nil && *rate.SpendControlReached) ||
-		(rate.RateLimitReachedType != nil && *rate.RateLimitReachedType != "") ||
-		(rate.IndividualLimit != nil && rate.IndividualLimit.RemainingPercent <= 0)
+	reading.Blocked = rate.Blocked()
 	for _, window := range []*codexusage.RateLimitWindow{rate.Primary, rate.Secondary} {
 		if window == nil {
 			continue
 		}
-		reading.Blocked = reading.Blocked || window.UsedPercent >= 100
 		if window.WindowDurationMins == nil || *window.WindowDurationMins <= 0 || window.UsedPercent < 0 || window.UsedPercent > 100 {
 			reading.Partial = true
 			continue

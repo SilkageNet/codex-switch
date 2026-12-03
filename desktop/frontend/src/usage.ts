@@ -35,7 +35,7 @@ export type Usage = {
     dailyUsageBuckets?: Bucket[] | null
   } | null
 }
-export type Account = { id: string; alias: string; email?: string; avatarUrl?: string; active: boolean; wakeNotNeeded?: boolean; usage?: Usage | null }
+export type Account = { id: string; alias: string; email?: string; avatarUrl?: string; active: boolean; wakeNotNeeded?: boolean; quotaBlocked?: boolean; usage?: Usage | null }
 export type Board = {
   accounts: Account[]
   liveEmail?: string
@@ -114,4 +114,62 @@ export function trend(buckets: Bucket[] | null | undefined, end: Date, days = 14
     return { day: key, tokens: byDay.get(key) ?? null }
   })
   return result.some((bucket) => bucket.tokens != null) ? result : []
+}
+
+export type UsagePace = { minutes: number; resetsAt: number; usedPerHour: number; exhaustsAt?: number }
+export type UsageTools = {
+  alerts: boolean
+  shortcut: boolean
+  excluded: string[]
+  previousId: string
+  switchedTo: string
+  pace: Record<string, UsagePace[] | null | undefined>
+}
+
+export function quotaIsFresh(usage: Usage | null | undefined, now: number, intervalMinutes: number) {
+  const fetched = parseDate(usage?.fetchedAt)?.getTime()
+  return fetched != null && fetched <= now && now - fetched <= (intervalMinutes + 2) * 60000 &&
+    usage?.status !== 'unavailable' && !usage?.error
+}
+
+export function nextAccount(accounts: Account[], excluded: string[], now: number, intervalMinutes: number) {
+  const active = accounts.find((account) => account.active)
+  if (!active || !quotaIsFresh(active.usage, now, intervalMinutes)) return undefined
+  const activeQuota = tightestQuota(active.usage)
+  if (!activeQuota || (!active.quotaBlocked && remaining(activeQuota) > 20) ||
+      (activeQuota.resetsAt && activeQuota.resetsAt * 1000 <= now)) {
+    return undefined
+  }
+  let best: { account: Account; quota: Window } | undefined
+  for (const account of accounts) {
+    if (account.active || account.quotaBlocked || excluded.includes(account.id) || !quotaIsFresh(account.usage, now, intervalMinutes)) continue
+    const rate = primaryRate(account.usage)
+    const available = windows(rate)
+    if (available.some((window) => window.resetsAt && window.resetsAt * 1000 <= now)) continue
+    const quota = tightestQuota(account.usage)
+    if (!quota || remaining(quota) <= 20 || (best && remaining(quota) <= remaining(best.quota))) continue
+    best = { account, quota }
+  }
+  return best
+}
+
+export function provisionalWindow(window: Window, fetchedAt: number) {
+  return window.usedPercent === 0 && !!window.resetsAt && !!window.windowDurationMins &&
+    window.resetsAt * 1000 - fetchedAt >= window.windowDurationMins * 60000 - 10000
+}
+
+export function remainingWindowTime(window: Window, now: number, fetchedAt: number) {
+  if (!window.resetsAt || !window.windowDurationMins || window.windowDurationMins <= 0 ||
+      provisionalWindow(window, fetchedAt)) return null
+  const left = window.resetsAt * 1000 - now
+  const duration = window.windowDurationMins * 60000
+  return left > 0 && left <= duration ? (left / duration) * 100 : null
+}
+
+export function weeklyUsage(accounts: Account[], now: number) {
+  const { daily } = combineActivity(accounts)
+  const days = trend(daily, new Date(now), 7)
+  const total = days.reduce((sum, day) => sum + (day.tokens ?? 0), 0)
+  const peak = days.reduce((max, day) => Math.max(max, day.tokens ?? 0), 0)
+  return { days, total, peak, covered: days.filter((day) => day.tokens != null).length }
 }

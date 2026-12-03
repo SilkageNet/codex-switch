@@ -1,7 +1,8 @@
-import type { Board, Usage } from './usage'
+import type { Board, Usage, UsageTools } from './usage'
 
 const now = Date.now()
 const unix = Math.floor(now / 1000)
+const previewParams = new URLSearchParams(location.search)
 // Demo accounts and usage values are synthetic. Keep real account data out of this fixture.
 const sample = [22, 31, 14, 43, 28, 58, 34, 49, 39, 25, 65, 44, 55, 36]
 function usage(short: number, week: number, tokens: number): Usage {
@@ -42,7 +43,7 @@ const board: Board = {
       alias: 'Personal',
       email: 'personal@example.com',
       wakeNotNeeded: true,
-      usage: usage(18, 41, 1.28e9),
+      usage: usage(previewParams.has('handoff') ? 88 : 18, 41, 1.28e9),
     },
     { id: 'studio', active: false, alias: 'Studio', email: 'studio@example.com', usage: usage(9, 23, 840e6) },
     {
@@ -60,6 +61,12 @@ const board: Board = {
 }
 
 let simulatedQuitFailure = true
+const tools: UsageTools = {
+  alerts: false, shortcut: false, excluded: [], previousId: '', switchedTo: '',
+  pace: previewParams.has('handoff')
+    ? { personal: [{ minutes: 300, resetsAt: unix + 8350, usedPerHour: 8.2, exhaustsAt: unix + 5268 }] }
+    : {},
+}
 
 export const preview = {
   async Dashboard() {
@@ -87,6 +94,26 @@ export const preview = {
   async SetRefreshMinutes(minutes: number) {
     localStorage.setItem('codex-switch.preview.refresh-minutes', String(minutes))
   },
+  async UsageTools() {
+    return structuredClone(tools)
+  },
+  async SetUsageAlerts(enabled: boolean) {
+    tools.alerts = enabled
+  },
+  async SetUsageExcluded(id: string, excluded: boolean) {
+    tools.excluded = tools.excluded.filter((saved) => saved !== id)
+    if (excluded) tools.excluded.push(id)
+  },
+  async SetQuickSwitch(enabled: boolean) {
+    tools.shortcut = enabled
+  },
+  async SaveWeeklyCard(encoded: string) {
+    const link = document.createElement('a')
+    link.download = 'codex-switch-weekly.png'
+    link.href = `data:image/png;base64,${encoded}`
+    link.click()
+    return true
+  },
   async AutoWakeEnabled() {
     return localStorage.getItem('codex-switch.preview.auto-wake') === 'true'
   },
@@ -97,6 +124,11 @@ export const preview = {
     if (!quit || simulatedQuitFailure) {
       simulatedQuitFailure = false
       return { status: 'needs-exit' }
+    }
+    const previous = board.accounts.find((item) => item.active)
+    if (previous && previous.id !== id) {
+      tools.previousId = previous.id
+      tools.switchedTo = id
     }
     board.accounts.forEach((item) => {
       item.active = item.id === id
@@ -120,7 +152,7 @@ export const preview = {
   },
 }
 
-if (new URLSearchParams(location.search).has('many')) {
+if (previewParams.has('many')) {
   for (const [index, alias] of ['Build', 'Ops', 'Design', 'Release', 'Research', 'Long account alias for testing'].entries()) {
     board.accounts.push({ id: `extra-${index}`, alias, active: false, usage: usage(8 + index * 9, 6 + index * 12, 2e9) })
   }

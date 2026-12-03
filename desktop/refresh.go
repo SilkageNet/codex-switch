@@ -13,6 +13,8 @@ import (
 	"github.com/SilkageNet/codex-switch/internal/atomicfile"
 )
 
+const backgroundAccountGap = 3 * time.Second
+
 func validRefreshMinutes(minutes int) bool {
 	switch minutes {
 	case 5, 15, 30, 60:
@@ -106,23 +108,31 @@ func (service *DesktopService) refreshDueAccounts(ctx context.Context, notify fu
 		if !locked {
 			return
 		}
-		service.refreshAndMaybeWake(ctx, view, account.ID, refresh, notify)
+		queried := service.refreshAndMaybeWake(ctx, view, account.ID, refresh, notify)
 		service.mutating.Unlock()
+		if queried {
+			// Leave foreground actions free to run between background accounts.
+			select {
+			case <-ctx.Done():
+				return
+			case <-time.After(backgroundAccountGap):
+			}
+		}
 	}
 }
 
-func (service *DesktopService) refreshAndMaybeWake(ctx context.Context, view core.Dashboard, id string, refresh bool, notify func()) {
+func (service *DesktopService) refreshAndMaybeWake(ctx context.Context, view core.Dashboard, id string, refresh bool, notify func()) bool {
 	if refresh {
 		updated, err := service.options.DesktopRefreshInBackground(ctx, id)
 		if err != nil || ctx.Err() != nil {
-			return
+			return true
 		}
 		view = updated
-		service.updateTray(view)
+		_, _ = service.dashboardResult(view, nil)
 		notify()
 	}
 	if !service.autoWake.enabled() || ctx.Err() != nil {
-		return
+		return refresh
 	}
 	candidate := wakeReadingFrom(view, id)
 	due, err := service.autoWake.observe(id, candidate)
@@ -130,25 +140,25 @@ func (service *DesktopService) refreshAndMaybeWake(ctx context.Context, view cor
 		log.Printf("record auto wake observation: %v", err)
 	}
 	if len(due) == 0 {
-		return
+		return refresh
 	}
 	// A fresh read can catch a user request that has already started the
 	// new window or confirm that the server deadline is still provisional.
 	rechecked, err := service.options.DesktopRefreshInBackground(ctx, id)
 	if err != nil || ctx.Err() != nil {
-		return
+		return true
 	}
-	service.updateTray(rechecked)
+	_, _ = service.dashboardResult(rechecked, nil)
 	notify()
 	if !confirmedIdle(due, candidate, wakeReadingFrom(rechecked, id)) || !service.autoWake.enabled() || ctx.Err() != nil {
-		return
+		return true
 	}
 	result, err := service.options.DesktopWake(ctx, id)
 	if err != nil {
 		log.Printf("auto wake: %v", err)
 		_, _ = service.Dashboard()
 	} else {
-		service.updateTray(result)
+		_, _ = service.dashboardResult(result, nil)
 		// Acknowledge any new started window promptly. A request used to
 		// start a window often still rounds to zero percent used.
 		if _, err := service.autoWake.observe(id, wakeReadingFrom(result, id)); err != nil {
@@ -156,6 +166,7 @@ func (service *DesktopService) refreshAndMaybeWake(ctx context.Context, view cor
 		}
 	}
 	notify()
+	return true
 }
 
 func wakeReadingFrom(view core.Dashboard, id string) wakeReading {

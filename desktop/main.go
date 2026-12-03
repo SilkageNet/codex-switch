@@ -17,6 +17,7 @@ import (
 	"github.com/SilkageNet/codex-switch/internal/config"
 	"github.com/wailsapp/wails/v3/pkg/application"
 	"github.com/wailsapp/wails/v3/pkg/events"
+	"github.com/wailsapp/wails/v3/pkg/services/notifications"
 )
 
 //go:embed all:frontend/dist
@@ -25,28 +26,51 @@ var assets embed.FS
 var version = "dev"
 
 func init() {
-	application.RegisterEvent[int]("tray-opened")
+	application.RegisterEvent[TrayOpening]("tray-opened")
 	application.RegisterEvent[application.Void]("usage-updated")
 }
 
-type DesktopService struct {
-	options       core.Options
-	foreground    sync.Mutex
-	mutating      sync.Mutex
-	updateTray    func(core.Dashboard)
-	preferences   func(string)
-	preferenceMu  sync.Mutex
-	preferenceSeq int
-	hideWindow    func()
-	quitApp       func()
-	trayAnchor    atomic.Int32
-	autoWake      *autoWake
-	refreshPath   string
-	refreshMins   atomic.Int32
-	refreshChange chan struct{}
+type TrayOpening struct {
+	Anchor    int    `json:"anchor"`
+	AccountID string `json:"accountId,omitempty"`
+	Find      bool   `json:"find,omitempty"`
 }
 
-func (service *DesktopService) TrayAnchor() int { return int(service.trayAnchor.Load()) }
+type DesktopService struct {
+	options             core.Options
+	foreground          sync.Mutex
+	mutating            sync.Mutex
+	updateTray          func(core.Dashboard)
+	preferences         func(string)
+	preferenceMu        sync.Mutex
+	preferenceSeq       int
+	hideWindow          func()
+	quitApp             func()
+	trayOpening         atomic.Pointer[TrayOpening]
+	autoWake            *autoWake
+	refreshPath         string
+	refreshMins         atomic.Int32
+	refreshChange       chan struct{}
+	usageTools          *usageTools
+	usagePreferenceMu   sync.Mutex
+	app                 *application.App
+	window              *application.WebviewWindow
+	openQuickSwitch     func()
+	nativePrompt        atomic.Bool
+	chinese             atomic.Bool
+	notifications       *notifications.NotificationService
+	executeNotification func(func() error) error
+	alertWake           chan struct{}
+	alertsMu            sync.Mutex
+	alertsStarted       bool
+}
+
+func (service *DesktopService) CurrentTrayOpening() TrayOpening {
+	if opening := service.trayOpening.Load(); opening != nil {
+		return *opening
+	}
+	return TrayOpening{}
+}
 
 func (service *DesktopService) HideHUD() { service.hideWindow() }
 
@@ -98,14 +122,21 @@ func (service *DesktopService) dashboardResult(view core.Dashboard, err error) (
 	for i := range view.Accounts {
 		account := &view.Accounts[i]
 		if usage := account.Usage; usage != nil && usage.Error == "" {
+			reading := newWakeReading(usage.FetchedAt, usage.RateLimits)
+			account.QuotaBlocked = reading.Blocked
 			readAge := now.Sub(usage.FetchedAt)
 			if readAge >= 0 && readAge <= interval+2*time.Minute {
-				account.WakeNotNeeded = newWakeReading(usage.FetchedAt, usage.RateLimits).wakeNotNeeded(now.Unix())
+				account.WakeNotNeeded = reading.wakeNotNeeded(now.Unix())
 			}
 		}
 	}
 	if service.updateTray != nil {
 		service.updateTray(view)
+	}
+	if service.usageTools != nil {
+		if alerts := service.usageTools.observe(view, now, interval); len(alerts) > 0 {
+			service.wakeUsageAlerts()
+		}
 	}
 	return view, nil
 }
@@ -123,6 +154,11 @@ func (service *DesktopService) Switch(ctx context.Context, id string, requestQui
 	err := service.run(func() error {
 		var err error
 		result, err = service.options.DesktopSwitchAccount(ctx, id, requestQuit)
+		if err == nil && result.Changed {
+			if saveErr := service.usageTools.rememberSwitch(result.PreviousProfileID, result.ProfileID); saveErr != nil {
+				log.Printf("save previous account: %v", saveErr)
+			}
+		}
 		return err
 	})
 	return result, err
@@ -164,15 +200,19 @@ func main() {
 		autoWake:      wakeSettings,
 		refreshPath:   filepath.Join(paths.Root, "desktop-refresh-minutes"),
 		refreshChange: make(chan struct{}, 1),
+		usageTools:    loadUsageTools(filepath.Join(paths.Root, "desktop-usage-tools.v1.json")),
+		notifications: notifications.New(),
+		alertWake:     make(chan struct{}, 1),
 	}
 	service.refreshMins.Store(int32(loadRefreshMinutes(service.refreshPath)))
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
+	service.executeNotification = newNotificationExecutor(ctx)
 	var visibilityEpoch atomic.Uint64
-	var showPanel atomic.Pointer[func()]
-	openPanel := func() {
+	var showPanel atomic.Pointer[func(string, bool)]
+	openPanel := func(account string, find bool) {
 		if show := showPanel.Load(); show != nil {
-			(*show)()
+			(*show)(account, find)
 		}
 	}
 	app := application.New(application.Options{
@@ -183,7 +223,7 @@ func main() {
 		OnShutdown: cancel,
 		SingleInstance: &application.SingleInstanceOptions{
 			UniqueID:               fmt.Sprintf("net.silkage.codex-switch.%x", sha256.Sum256([]byte(paths.Root))),
-			OnSecondInstanceLaunch: func(application.SecondInstanceData) { openPanel() },
+			OnSecondInstanceLaunch: func(application.SecondInstanceData) { openPanel("", false) },
 		},
 		Mac: application.MacOptions{ActivationPolicy: application.ActivationPolicyAccessory},
 	})
@@ -198,8 +238,16 @@ func main() {
 			WindowLevel:   application.MacWindowLevelPopUpMenu,
 		},
 	})
+	service.app, service.window = app, w
+	service.openQuickSwitch = func() { go openPanel("", true) }
+	service.notifications.OnNotificationResponse(func(result notifications.NotificationResult) {
+		if id := usageNotificationAccount(result); id != "" {
+			go openPanel(id, false)
+		}
+	})
 	service.hideWindow = func() {
 		visibilityEpoch.Add(1)
+		service.trayOpening.Store(nil)
 		w.Hide()
 	}
 	service.quitApp = app.Quit
@@ -207,24 +255,25 @@ func main() {
 		if w.IsVisible() {
 			service.hideWindow()
 		} else {
-			openPanel()
+			openPanel("", false)
 		}
 	}
 	tray := newTray(app, toggle)
-	show := func() {
+	show := func(account string, find bool) {
 		visibilityEpoch.Add(1)
 		anchor := tray.position(w)
-		service.trayAnchor.Store(int32(anchor))
+		opening := TrayOpening{Anchor: anchor, AccountID: account, Find: find}
+		service.trayOpening.Store(&opening)
 		w.Show()
 		w.Focus()
-		w.EmitEvent("tray-opened", anchor)
+		w.EmitEvent("tray-opened", opening)
 	}
 	showPanel.Store(&show)
 	w.OnWindowEvent(events.Common.WindowLostFocus, func(*application.WindowEvent) {
 		epoch := visibilityEpoch.Load()
 		// Let a status-item click finish toggling before handling focus loss.
 		time.AfterFunc(180*time.Millisecond, func() {
-			if ctx.Err() == nil && visibilityEpoch.Load() == epoch && !w.IsFocused() {
+			if ctx.Err() == nil && visibilityEpoch.Load() == epoch && !service.nativePrompt.Load() && !w.IsFocused() {
 				service.hideWindow()
 			}
 		})
@@ -232,9 +281,8 @@ func main() {
 	var trayMu sync.Mutex
 	var trayView core.Dashboard
 	var lastStatus core.DesktopTrayStatus
-	var chinese bool
 	refreshStatus := func() {
-		status := trayView.TrayStatus(chinese, time.Now(), service.refreshInterval())
+		status := trayView.TrayStatus(service.chinese.Load(), time.Now(), service.refreshInterval())
 		if status != lastStatus {
 			tray.update(status)
 			lastStatus = status
@@ -249,7 +297,7 @@ func main() {
 	service.preferences = func(language string) {
 		trayMu.Lock()
 		defer trayMu.Unlock()
-		chinese = language == "zh-CN"
+		service.chinese.Store(language == "zh-CN")
 		refreshStatus()
 	}
 	app.Event.OnApplicationEvent(events.Common.ApplicationStarted, func(*application.ApplicationEvent) {
@@ -259,6 +307,20 @@ func main() {
 			lastStatus = core.DesktopTrayStatus{}
 			refreshStatus()
 			trayMu.Unlock()
+			service.usagePreferenceMu.Lock()
+			tools := service.usageTools.view()
+			if tools.Shortcut {
+				if err := service.applyQuickSwitch(true); err != nil {
+					log.Printf("register quick switch shortcut: %v", err)
+				}
+			}
+			service.usagePreferenceMu.Unlock()
+			if tools.Alerts {
+				if err := service.startUsageNotifications(); err != nil {
+					log.Printf("start usage notifications: %v", err)
+				}
+			}
+			go service.runUsageAlerts(ctx)
 			_, _ = service.Dashboard()
 			service.refreshInBackground(ctx, func() { w.EmitEvent("usage-updated") })
 		}()

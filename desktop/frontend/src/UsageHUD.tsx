@@ -1,16 +1,19 @@
-import { useState, type CSSProperties } from 'react'
-import { AlertCircle, ChevronDown, Coins, Ticket } from 'lucide-react'
+import { useState, type CSSProperties, type ReactNode } from 'react'
+import { CalendarDays, ChevronDown, Coins, Ticket } from 'lucide-react'
 import { absolute, compact, countdown, duration, full, t } from './format'
 import {
   expires,
   lowQuotaThreshold,
   parseDate,
   primaryRate,
+  provisionalWindow,
   remaining,
+  remainingWindowTime,
   trend,
   windows,
   type Account,
   type Bucket,
+  type UsagePace,
   type Window,
 } from './usage'
 
@@ -20,9 +23,27 @@ export function quotaWindowLabel(window: Window) {
   return duration(window.windowDurationMins)
 }
 
-function QuotaReadout({ name, window, now }: { name: string; window: Window; now: number }) {
+function QuotaReadout({ name, window, now, fetchedAt, fresh, pace }: {
+  name: string; window: Window; now: number; fetchedAt?: number; fresh: boolean; pace?: UsagePace[] | null
+}) {
   const value = remaining(window)
   const reset = window.resetsAt || null
+  const pending = fetchedAt != null && provisionalWindow(window, fetchedAt)
+  const mark = !fresh || fetchedAt == null ? null : remainingWindowTime(window, now, fetchedAt)
+  const projection = mark == null ? undefined : pace?.find((reading) =>
+    reading.minutes === window.windowDurationMins && reading.resetsAt === reset)
+  const paceHint = projection && t(
+    `Recent use: ${projection.usedPerHour.toFixed(1)}% per hour`,
+    `近期每小时消耗 ${projection.usedPerHour.toFixed(1)}%`,
+  )
+  const end = projection?.exhaustsAt
+  const forecast = end && end * 1000 > now
+    ? t(`Estimated to run out ${absolute(end)}`, `预计 ${absolute(end)} 用尽`)
+    : undefined
+  const meterHint = mark == null ? undefined : [
+    t(`${Math.round(mark)}% of window time left`, `窗口剩余时间 ${Math.round(mark)}%`),
+    paceHint, forecast,
+  ].filter(Boolean).join(' · ')
   return (
     <div className={`quota-readout${value <= lowQuotaThreshold ? ' low' : ''}`}>
       <div className="readout-header">
@@ -38,10 +59,13 @@ function QuotaReadout({ name, window, now }: { name: string; window: Window; now
         aria-valuemin={0}
         aria-valuemax={100}
         aria-valuenow={value}
+        aria-valuetext={meterHint ? `${value}% · ${meterHint}` : undefined}
+        title={meterHint}
       >
         <span style={{ width: `${value}%` }} />
+        {mark != null && <i className="quota-time-mark" style={{ left: `${mark}%` }} aria-hidden />}
       </span>
-      {reset && (
+      {pending ? <div className="quota-reset">{t('Window not started', '额度窗口待启动')}</div> : reset && (
         <div className="quota-reset" title={absolute(reset)}>
           <span>{t('Reset', '重置')}</span>
           <time dateTime={new Date(reset * 1000).toISOString()}>
@@ -55,8 +79,9 @@ function QuotaReadout({ name, window, now }: { name: string; window: Window; now
 
 export type TokenRange = { days: 7 | 14; setDays: (days: 7 | 14) => void }
 
-export function TokenActivity({ tokens, daily, end, range }: {
+export function TokenActivity({ tokens, daily, end, range, onReport }: {
   tokens?: number | null; daily?: Bucket[] | null; end: Date; range: TokenRange
+  onReport?: () => void
 }) {
   const [point, setPoint] = useState<number | null>(null)
   const series = trend(daily, end).slice(-range.days)
@@ -83,6 +108,12 @@ export function TokenActivity({ tokens, daily, end, range }: {
               </button>
             ))}
           </div>
+        )}
+        {onReport && (
+          <button type="button" className="icon-button report-link"
+            title={t('Weekly report', '用量周报')} aria-label={t('Weekly report', '用量周报')} onClick={onReport}>
+            <CalendarDays size={13} aria-hidden />
+          </button>
         )}
       </header>
       {series.length > 0 && (
@@ -161,8 +192,11 @@ function AccountCredits({ account, now }: { account: Account; now: number }) {
   )
 }
 
-export function UsageHUD({ account, now, range }: { account: Account; now: number; range: TokenRange }) {
+export function UsageHUD({ account, now, range, handoff, fresh, pace }: {
+  account: Account; now: number; range: TokenRange; handoff?: ReactNode; fresh: boolean; pace?: UsagePace[] | null
+}) {
   const usage = account.usage
+  const fetchedAt = parseDate(usage?.fetchedAt)?.valueOf()
   const primary = primaryRate(usage)
   const primaryRows = windows(primary).map((window) => ({ name: quotaWindowLabel(window), window }))
   const extras = Object.entries(usage?.rateLimits?.rateLimitsByLimitId ?? {}).flatMap(([id, rate]) =>
@@ -175,19 +209,15 @@ export function UsageHUD({ account, now, range }: { account: Account; now: numbe
   )
   return (
     <section className="hud-body" aria-label={t(`${account.alias} usage`, `${account.alias}用量`)}>
-      {usage?.error && (
-        <p className="inline-error" role="status" title={usage.error}>
-          <AlertCircle size={13} /> <span>{usage.error}</span>
-        </p>
-      )}
       <div className="quota-grid" role="group" aria-label={t('Remaining quota', '剩余额度')}>
         {primaryRows.map(({ name, window }, index) => (
-          <QuotaReadout key={index} name={name} window={window} now={now} />
+          <QuotaReadout key={index} name={name} window={window} now={now} fetchedAt={fetchedAt} fresh={fresh} pace={pace} />
         ))}
         {!primaryRows.length && !extras.length && (
           <div className="usage-empty">{t('No quota data', '暂无额度')}</div>
         )}
       </div>
+      {handoff}
       {extras.length > 0 && (
         <details className="extra-quotas">
           <summary>
@@ -196,7 +226,7 @@ export function UsageHUD({ account, now, range }: { account: Account; now: numbe
           </summary>
           <div className="quota-grid">
             {extras.map(({ name, window }, index) => (
-              <QuotaReadout key={index} name={name} window={window} now={now} />
+              <QuotaReadout key={index} name={name} window={window} now={now} fetchedAt={fetchedAt} fresh={fresh} />
             ))}
           </div>
         </details>

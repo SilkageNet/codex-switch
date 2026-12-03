@@ -65,6 +65,7 @@ type accountView struct {
 	LastUsedAt      time.Time  `json:"lastUsedAt,omitempty"`
 	Usage           *usageView `json:"usage,omitempty"`
 	WakeNotNeeded   bool       `json:"wakeNotNeeded,omitempty"`
+	QuotaBlocked    bool       `json:"quotaBlocked,omitempty"`
 }
 
 type usageView struct {
