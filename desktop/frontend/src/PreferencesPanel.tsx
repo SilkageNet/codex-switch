@@ -2,7 +2,7 @@ import { useId, type ReactNode } from 'react'
 import { Power } from 'lucide-react'
 import { t } from './format'
 import type { Preferences } from './preferences'
-import type { Account, ResetReminder, UsageTools } from './usage'
+import type { ResetReminder, UsageTools } from './usage'
 
 function PreferenceRow<T extends string | number>({
   title, value, options, change, disabled,
@@ -53,8 +53,8 @@ export function TogglePreference({ title, description, enabled, disabled, change
 
 export function PreferencesPanel({
   value, change, autoWake, autoWakeSaving, changeAutoWake, refreshMinutes, refreshSaving,
-  changeRefreshMinutes, scheduleError, busy, quit, accounts, tools, toolsSaving,
-  setAlerts, setResetReminder, setShortcut, setExcluded, updates,
+  changeRefreshMinutes, scheduleError, busy, quit, tools, toolsSaving,
+  setAlerts, setResetReminder, setShortcut, updates,
 }: {
   value: Preferences
   change: (value: Preferences) => void
@@ -67,13 +67,11 @@ export function PreferencesPanel({
   scheduleError: string
   busy: boolean
   quit: () => void
-  accounts: Account[]
   tools?: UsageTools
   toolsSaving: boolean
   setAlerts: (enabled: boolean) => void
   setResetReminder: (scope: ResetReminder) => void
   setShortcut: (enabled: boolean) => void
-  setExcluded: (id: string, excluded: boolean) => void
   updates: ReactNode
 }) {
   const system = t('System', '跟随系统')
@@ -102,7 +100,7 @@ export function PreferencesPanel({
           change={changeRefreshMinutes}
         />
         <TogglePreference title={t('Quota alerts', '额度提醒')}
-          description={t('Low quota, recovery and expiring reset credits', '低额度、额度恢复和重置券到期')}
+          description={t('Low quota and expiring reset credits', '低额度和重置券到期')}
           enabled={tools?.alerts} disabled={toolsSaving} change={setAlerts} />
         <PreferenceRow<ResetReminder>
           title={t('Reset reminders', '重置提醒')}
@@ -117,18 +115,6 @@ export function PreferencesPanel({
         />
         <TogglePreference title={t('Quick switch', '键盘速切')} description={shortcut}
           enabled={tools?.shortcut} disabled={toolsSaving} change={setShortcut} />
-        {accounts.length > 1 && tools && (
-          <details className="handoff-preferences">
-            <summary>{t('Handoff accounts', '接力候选')}</summary>
-            {accounts.map((account) => (
-              <label key={account.id}>
-                <span>{account.alias}</span>
-                <input type="checkbox" checked={!tools.excluded.includes(account.id)} disabled={toolsSaving}
-                  onChange={(event) => setExcluded(account.id, !event.target.checked)} />
-              </label>
-            ))}
-          </details>
-        )}
         <TogglePreference title={t('Auto Wake', '自动唤醒')}
           description={t('Uses a little quota once after a detected reset.', '检测到重置后唤醒一次，消耗少量额度。')}
           enabled={autoWake} disabled={autoWakeSaving} change={changeAutoWake} />

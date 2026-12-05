@@ -39,7 +39,6 @@ type Result struct {
 	StateRepaired      bool   `json:"stateRepaired"`
 	ProfileID          string `json:"profileId"`
 	Alias              string `json:"alias"`
-	PreviousProfileID  string `json:"-"`
 }
 
 var ErrCodexRunning = errors.New("codex is still running")
@@ -149,7 +148,7 @@ func (service Service) Use(alias string, allowRunning bool) (Result, error) {
 	}
 	return Result{
 		Changed: true, CredentialsUpdated: credentialsUpdated, StateRepaired: snapshot.state.ActiveProfileID != target.ID,
-		ProfileID: target.ID, Alias: target.Alias, PreviousProfileID: snapshot.observation.ProfileID,
+		ProfileID: target.ID, Alias: target.Alias,
 	}, nil
 }
 

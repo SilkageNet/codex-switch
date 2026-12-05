@@ -131,7 +131,6 @@ func (service *DesktopService) dashboardResult(view core.Dashboard, err error) (
 		var confirmedAt time.Time
 		if usage := account.Usage; usage != nil && usage.Error == "" {
 			reading := newWakeReading(usage.FetchedAt, usage.RateLimits)
-			account.QuotaBlocked = reading.Blocked
 			readAge := now.Sub(usage.FetchedAt)
 			if readAge >= 0 && readAge <= interval+2*time.Minute {
 				account.WakeNotNeeded = reading.wakeNotNeeded(now.Unix())
@@ -166,11 +165,6 @@ func (service *DesktopService) Switch(ctx context.Context, id string, requestQui
 	err := service.run(func() error {
 		var err error
 		result, err = service.options.DesktopSwitchAccount(ctx, id, requestQuit)
-		if err == nil && result.Changed {
-			if saveErr := service.usageTools.rememberSwitch(result.PreviousProfileID, result.ProfileID); saveErr != nil {
-				log.Printf("save previous account: %v", saveErr)
-			}
-		}
 		return err
 	})
 	return result, err

@@ -29,8 +29,5 @@ export interface UsageToolsView {
     "alerts": boolean;
     "resetReminder": string;
     "shortcut": boolean;
-    "excluded": string[] | null;
-    "previousId": string;
-    "switchedTo": string;
     "pace": { [_ in string]?: UsagePace[] | null } | null;
 }

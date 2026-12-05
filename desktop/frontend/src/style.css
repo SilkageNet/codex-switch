@@ -1086,40 +1086,6 @@ main {
   transform: translateX(-50%);
 }
 
-.handoff {
-  display: flex;
-  align-items: center;
-  gap: 2px;
-  margin-block: 5px 2px;
-  border: 1px solid var(--rule);
-  border-radius: 7px;
-  background: var(--rail);
-}
-.handoff-account {
-  display: grid;
-  grid-template-columns: auto 21px minmax(0, 1fr) auto 14px;
-  flex: 1;
-  align-items: center;
-  gap: 7px;
-  min-width: 0;
-  min-height: 29px;
-  padding: 2px 7px;
-  border: 0;
-  border-radius: 6px;
-  background: transparent;
-  color: var(--text);
-  text-align: start;
-}
-.handoff-account:hover:not(:disabled) { background: var(--hover); }
-.handoff-account .avatar { width: 21px; height: 21px; font-size: 9px; }
-.handoff-account strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.handoff-account > svg { grid-column: -2; color: var(--muted); }
-.handoff-label { color: var(--muted); font-size: 10px; }
-.handoff-quota { color: var(--signal); font-variant-numeric: tabular-nums; font-weight: 640; }
-.handoff-back { margin-inline-end: 1px; width: 25px; height: 25px; }
-.handoff ~ .token-activity { margin-top: 4px; }
-.handoff ~ .token-activity .token-trend { height: 28px; }
-
 .finder { padding: 0 15px 9px; }
 .finder-input {
   display: flex;
@@ -1163,22 +1129,3 @@ main {
   border: 1px solid var(--frame);
   border-radius: 9px;
 }
-
-.handoff-preferences {
-  padding: 8px 0;
-  border-block: 1px solid var(--rule);
-}
-.handoff-preferences + .preference-row { border-top: 0; }
-.handoff-preferences summary { cursor: pointer; }
-.handoff-preferences label {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 8px;
-  min-height: 28px;
-  padding-inline-start: 12px;
-  color: var(--muted);
-  cursor: pointer;
-}
-.handoff-preferences label > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.handoff-preferences input { flex: none; margin: 0 2px 0 0; accent-color: var(--bar); }

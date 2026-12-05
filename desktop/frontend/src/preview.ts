@@ -44,7 +44,7 @@ const board: Board = {
       alias: 'Personal',
       email: 'personal@example.com',
       wakeNotNeeded: true,
-      usage: usage(previewParams.has('handoff') ? 88 : 18, 41, 1.28e9),
+      usage: usage(previewParams.has('low-quota') ? 88 : 18, 41, 1.28e9),
     },
     { id: 'studio', active: false, alias: 'Studio', email: 'studio@example.com', usage: usage(9, 23, 840e6) },
     {
@@ -71,8 +71,8 @@ if (previewParams.has('reset')) {
 
 let simulatedQuitFailure = true
 const tools: UsageTools = {
-  alerts: false, resetReminder: 'off', shortcut: false, excluded: [], previousId: '', switchedTo: '',
-  pace: previewParams.has('handoff')
+  alerts: false, resetReminder: 'off', shortcut: false,
+  pace: previewParams.has('low-quota')
     ? { personal: [{ minutes: 300, resetsAt: unix + 8350, usedPerHour: 8.2, exhaustsAt: unix + 5268 }] }
     : {},
 }
@@ -114,10 +114,6 @@ export const preview = {
   async SetUsageAlerts(enabled: boolean) {
     tools.alerts = enabled
   },
-  async SetUsageExcluded(id: string, excluded: boolean) {
-    tools.excluded = tools.excluded.filter((saved) => saved !== id)
-    if (excluded) tools.excluded.push(id)
-  },
   async SetQuickSwitch(enabled: boolean) {
     tools.shortcut = enabled
   },
@@ -150,11 +146,6 @@ export const preview = {
     if (!quit || simulatedQuitFailure) {
       simulatedQuitFailure = false
       return { status: 'needs-exit' }
-    }
-    const previous = board.accounts.find((item) => item.active)
-    if (previous && previous.id !== id) {
-      tools.previousId = previous.id
-      tools.switchedTo = id
     }
     board.accounts.forEach((item) => {
       item.active = item.id === id

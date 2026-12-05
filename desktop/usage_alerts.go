@@ -12,10 +12,9 @@ import (
 type usageAlertKind string
 
 const (
-	usageAlertLow       usageAlertKind = "low"
-	usageAlertRecovered usageAlertKind = "recovered"
-	usageAlertCredit    usageAlertKind = "credit"
-	usageAlertReset     usageAlertKind = "reset"
+	usageAlertLow    usageAlertKind = "low"
+	usageAlertCredit usageAlertKind = "credit"
+	usageAlertReset  usageAlertKind = "reset"
 )
 
 type usageAlert struct {
@@ -39,10 +38,17 @@ func (store *usageTools) pending(now time.Time) ([]usageAlert, error) {
 	defer store.mu.Unlock()
 	count := len(store.state.Pending)
 	store.state.Pending = slices.DeleteFunc(store.state.Pending, func(alert usageAlert) bool {
-		if alert.Kind == usageAlertReset {
-			return alert.Until <= now.Unix() || !resetReminderEnabled(store.state.ResetReminder, true)
+		if alert.Until <= now.Unix() {
+			return true
 		}
-		return alert.Until <= now.Unix() || !store.state.Alerts
+		switch alert.Kind {
+		case usageAlertReset:
+			return !resetReminderEnabled(store.state.ResetReminder, true)
+		case usageAlertLow, usageAlertCredit:
+			return !store.state.Alerts
+		default:
+			return true
+		}
 	})
 	store.dirty = store.dirty || len(store.state.Pending) != count
 	if store.dirty {

@@ -1,4 +1,4 @@
-import { useState, type CSSProperties, type ReactNode } from 'react'
+import { useState, type CSSProperties } from 'react'
 import { CalendarDays, ChevronDown, Coins, Ticket } from 'lucide-react'
 import { absolute, compact, countdown, duration, full, t } from './format'
 import {
@@ -198,8 +198,8 @@ function AccountCredits({ account, now }: { account: Account; now: number }) {
   )
 }
 
-export function UsageHUD({ account, now, range, handoff, fresh, pace, resetWindows }: {
-  account: Account; now: number; range: TokenRange; handoff?: ReactNode; fresh: boolean; pace?: UsagePace[] | null; resetWindows?: number[]
+export function UsageHUD({ account, now, range, fresh, pace, resetWindows }: {
+  account: Account; now: number; range: TokenRange; fresh: boolean; pace?: UsagePace[] | null; resetWindows?: number[]
 }) {
   const usage = account.usage
   const fetchedAt = parseDate(usage?.fetchedAt)?.valueOf()
@@ -224,7 +224,6 @@ export function UsageHUD({ account, now, range, handoff, fresh, pace, resetWindo
           <div className="usage-empty">{t('No quota data', '暂无额度')}</div>
         )}
       </div>
-      {handoff}
       {extras.length > 0 && (
         <details className="extra-quotas">
           <summary>

@@ -28,7 +28,7 @@ import {
 import { Events } from '@wailsio/runtime'
 import { DesktopService, type TrayOpening } from '../bindings/github.com/SilkageNet/codex-switch/desktop'
 import { age, setLanguage, t } from './format'
-import { nextAccount, parseDate, quotaIsFresh, weeklyUsage, type Board, type ResetReminder, type UsageTools } from './usage'
+import { parseDate, quotaIsFresh, weeklyUsage, type Board, type ResetReminder, type UsageTools } from './usage'
 import { UsageHUD, type TokenRange } from './UsageHUD'
 import { Overview } from './Overview'
 import { AccountRail } from './AccountRail'
@@ -36,7 +36,6 @@ import { AccountForm } from './AccountForm'
 import { PreferencesPanel } from './PreferencesPanel'
 import { UpdatePreferences, type UpdateBackend } from './UpdatePreferences'
 import { AccountFinder } from './AccountFinder'
-import { AccountHandoff } from './AccountHandoff'
 import { renderWeeklyCard, WeeklyReport } from './WeeklyReport'
 import { readPreferences, resolveLanguage, savePreferences, type Preferences } from './preferences'
 import { accountForPage, activeAccountFirst, type Page } from './navigation'
@@ -59,7 +58,6 @@ type Backend = UpdateBackend & {
   UsageTools(): Promise<UsageTools>
   SetUsageAlerts(enabled: boolean): Promise<void>
   SetResetReminder(scope: ResetReminder): Promise<void>
-  SetUsageExcluded(id: string, excluded: boolean): Promise<void>
   SetQuickSwitch(enabled: boolean): Promise<void>
   SaveWeeklyCard(encoded: string): Promise<boolean>
   Switch(id: string, quit: boolean): Promise<SwitchReply>
@@ -73,7 +71,7 @@ const nativeBackend: Backend = {
   UsageTools: async () => {
     const tools = await DesktopService.UsageTools()
     const resetReminder = tools.resetReminder === 'current' || tools.resetReminder === 'all' ? tools.resetReminder : 'off'
-    return { ...tools, resetReminder, excluded: tools.excluded ?? [], pace: tools.pace ?? {} }
+    return { ...tools, resetReminder, pace: tools.pace ?? {} }
   },
   Dashboard: async () => {
     const view = await DesktopService.Dashboard()
@@ -487,11 +485,6 @@ function App() {
   const usageError = viewed?.usage?.error
   const failedCount = showOverview ? accounts.filter((account) => account.usage?.error).length : 0
   const cadence = refreshMinutes ?? 15
-  const handoff = viewed?.active && !sheet && board?.canSwitch && !ambiguous && !unmanaged && usageTools
-  const next = handoff ? nextAccount(accounts, handoff.excluded, now, cadence) : undefined
-  const previous = handoff && handoff.switchedTo === viewed?.id
-    ? accounts.find((account) => account.id === handoff.previousId && !account.active)
-    : undefined
   const report = useMemo(() => showWeekly ? weeklyUsage(board?.accounts ?? [], now) : undefined, [showWeekly, board, now])
   const weeklyImage = useMemo(() => report && renderWeeklyCard(report, language), [report, language])
 
@@ -865,13 +858,11 @@ function App() {
               scheduleError={scheduleError}
               busy={!!busy}
               updates={<UpdatePreferences backend={backend} busy={!!busy} preview={isPreview} />}
-              accounts={accounts}
               tools={usageTools}
               toolsSaving={toolsSaving}
               setAlerts={(value) => void changeUsageTools(() => backend.SetUsageAlerts(value))}
               setResetReminder={(value) => void changeUsageTools(() => backend.SetResetReminder(value))}
               setShortcut={(value) => void changeUsageTools(() => backend.SetQuickSwitch(value))}
-              setExcluded={(id, excluded) => void changeUsageTools(() => backend.SetUsageExcluded(id, excluded))}
               quit={() => {
                 if (!isPreview) void DesktopService.QuitApp()
               }}
@@ -955,10 +946,7 @@ function App() {
                       fresh={quotaIsFresh(viewed.usage, now, cadence)} pace={usageTools?.pace[viewed.id]}
                       resetWindows={resetNotice.id === viewed.id &&
                         resetNotice.cycle != null && snapshot && snapshot.getTime() >= resetNotice.cycle * 1000
-                        ? resetNotice.windows : undefined}
-                      handoff={(next || previous) && (
-                        <AccountHandoff next={next} previous={previous} select={chooseAccount} disabled={!!busy} />
-                      )} />
+                        ? resetNotice.windows : undefined} />
                   ) : (
                     <Overview accounts={accounts} now={now} range={tokenRange}
                       select={(id) => navigate({ kind: 'account', id })}

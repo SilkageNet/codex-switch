@@ -161,14 +161,9 @@ func usageAlertText(alert usageAlert, chinese bool) (title, body string) {
 		return "Your quota is back ✨", strings.Join(windows, " · ")
 	case usageAlertLow:
 		if chinese {
-			return "Codex 额度偏低", "打开 Codex Switch 查看可接力的账号。"
+			return "Codex 额度偏低", "打开 Codex Switch 查看剩余额度和重置时间。"
 		}
-		return "Codex quota is low", "Open Codex Switch to check another account."
-	case usageAlertRecovered:
-		if chinese {
-			return "备用账号额度已恢复", "打开 Codex Switch 查看剩余额度。"
-		}
-		return "Backup Codex quota is back", "Open Codex Switch to see the remaining quota."
+		return "Codex quota is low", "Open Codex Switch for remaining quota and reset times."
 	default:
 		if chinese {
 			return "Codex 重置券即将到期", "打开 Codex Switch 查看重置券详情。"

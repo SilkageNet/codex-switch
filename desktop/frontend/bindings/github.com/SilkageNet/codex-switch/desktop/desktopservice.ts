@@ -97,10 +97,6 @@ export function SetUsageAlerts(enabled: boolean): $CancellablePromise<void> {
     return $Call.ByID(1035305977, enabled);
 }
 
-export function SetUsageExcluded(id: string, excluded: boolean): $CancellablePromise<void> {
-    return $Call.ByID(228674312, id, excluded);
-}
-
 export function Switch(id: string, requestQuit: boolean): $CancellablePromise<app$0.DesktopSwitch> {
     return $Call.ByID(3088536049, id, requestQuit);
 }

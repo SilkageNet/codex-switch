@@ -16,19 +16,15 @@ import (
 )
 
 const (
-	lowUsageRemaining   = 20
-	readyUsageRemaining = 50
-	creditNoticeLead    = 48 * time.Hour
-	quickSwitchBinding  = "CmdOrCtrl+Alt+K"
+	lowUsageRemaining  = 20
+	creditNoticeLead   = 48 * time.Hour
+	quickSwitchBinding = "CmdOrCtrl+Alt+K"
 )
 
 type UsageToolsView struct {
 	Alerts        bool                   `json:"alerts"`
 	ResetReminder string                 `json:"resetReminder"`
 	Shortcut      bool                   `json:"shortcut"`
-	Excluded      []string               `json:"excluded"`
-	PreviousID    string                 `json:"previousId"`
-	SwitchedTo    string                 `json:"switchedTo"`
 	Pace          map[string][]UsagePace `json:"pace"`
 }
 
@@ -44,9 +40,6 @@ type usageToolsState struct {
 	ResetReminder      string                  `json:"resetReminder,omitempty"`
 	ResetReminderSince int64                   `json:"resetReminderSince,omitempty"`
 	Shortcut           bool                    `json:"shortcut,omitempty"`
-	Excluded           map[string]bool         `json:"excluded,omitempty"`
-	PreviousID         string                  `json:"previousId,omitempty"`
-	SwitchedTo         string                  `json:"switchedTo,omitempty"`
 	Accounts           map[string]usageReading `json:"accounts,omitempty"`
 	Pending            []usageAlert            `json:"pending,omitempty"`
 }
@@ -88,9 +81,6 @@ func loadUsageTools(path string) *usageTools {
 	if !resetReminderEnabled(store.state.ResetReminder, true) {
 		store.state.ResetReminder = resetReminderOff
 	}
-	if store.state.Excluded == nil {
-		store.state.Excluded = make(map[string]bool)
-	}
 	if store.state.Accounts == nil {
 		store.state.Accounts = make(map[string]usageReading)
 	}
@@ -115,13 +105,7 @@ func (store *usageTools) view() UsageToolsView {
 	defer store.mu.Unlock()
 	view := UsageToolsView{
 		Alerts: store.state.Alerts, Shortcut: store.state.Shortcut, ResetReminder: store.state.ResetReminder,
-		PreviousID: store.state.PreviousID, SwitchedTo: store.state.SwitchedTo,
-		Excluded: []string{}, Pace: make(map[string][]UsagePace),
-	}
-	for id, excluded := range store.state.Excluded {
-		if excluded {
-			view.Excluded = append(view.Excluded, id)
-		}
+		Pace: make(map[string][]UsagePace),
 	}
 	for id, reading := range store.state.Accounts {
 		for minutes, history := range reading.Windows {
@@ -131,44 +115,6 @@ func (store *usageTools) view() UsageToolsView {
 		}
 	}
 	return view
-}
-
-func (store *usageTools) rememberSwitch(previous, active string) error {
-	if previous == active {
-		return nil
-	}
-	store.mu.Lock()
-	defer store.mu.Unlock()
-	oldPrevious, oldActive := store.state.PreviousID, store.state.SwitchedTo
-	store.state.PreviousID, store.state.SwitchedTo = previous, active
-	if err := store.save(); err != nil {
-		store.state.PreviousID, store.state.SwitchedTo = oldPrevious, oldActive
-		return err
-	}
-	return nil
-}
-
-func (store *usageTools) setExcluded(id string, excluded bool) error {
-	store.mu.Lock()
-	defer store.mu.Unlock()
-	previous := store.state.Excluded[id]
-	if previous == excluded {
-		return nil
-	}
-	if excluded {
-		store.state.Excluded[id] = true
-	} else {
-		delete(store.state.Excluded, id)
-	}
-	if err := store.save(); err != nil {
-		if previous {
-			store.state.Excluded[id] = true
-		} else {
-			delete(store.state.Excluded, id)
-		}
-		return err
-	}
-	return nil
 }
 
 func (store *usageTools) setAlerts(enabled bool) error {
@@ -224,16 +170,14 @@ func (store *usageTools) observe(view core.Dashboard, now time.Time, interval ti
 		if state.Windows == nil {
 			state.Windows = make(map[int64]usageWindowHistory)
 		}
-		var lowUntil, recoveredUntil int64
+		var lowUntil int64
 		reset := usageAlert{Kind: usageAlertReset, Account: account.ID}
 		resetCount := 0
 		remind := resetReminderEnabled(store.state.ResetReminder, account.Active)
-		remaining := 100
 		for _, window := range []*codexusage.RateLimitWindow{rate.Primary, rate.Secondary} {
 			if window == nil {
 				continue
 			}
-			remaining = min(remaining, 100-window.UsedPercent)
 			if trackResets {
 				notice, cycle, recorded := state.observeQuotaReset(window, usage.FetchedAt, now, store.state.ResetReminderSince, remind)
 				changed = changed || recorded
@@ -249,16 +193,13 @@ func (store *usageTools) observe(view core.Dashboard, now time.Time, interval ti
 			}
 			minutes := *window.WindowDurationMins
 			history := state.Windows[minutes]
-			next, events, recorded := history.record(*window.ResetsAt, usageSample{At: usage.FetchedAt, Used: window.UsedPercent},
+			next, low, recorded := history.record(*window.ResetsAt, usageSample{At: usage.FetchedAt, Used: window.UsedPercent},
 				store.state.Alerts && account.Active)
 			if recorded {
 				changed = true
 				state.Windows[minutes] = next
-				if events.low {
+				if low {
 					lowUntil = max(lowUntil, *window.ResetsAt)
-				}
-				if events.recovered && state.ResetWindows[minutes].Announced != history.ResetAt {
-					recoveredUntil = max(recoveredUntil, *window.ResetsAt)
 				}
 			}
 		}
@@ -270,9 +211,6 @@ func (store *usageTools) observe(view core.Dashboard, now time.Time, interval ti
 		if store.state.Alerts {
 			if lowUntil > 0 {
 				alerts = append(alerts, usageAlert{Kind: usageAlertLow, Account: account.ID, Until: lowUntil})
-			} else if resetCount == 0 && recoveredUntil > 0 && !account.Active && !store.state.Excluded[account.ID] &&
-				!rate.Blocked() && remaining >= readyUsageRemaining {
-				alerts = append(alerts, usageAlert{Kind: usageAlertRecovered, Account: account.ID, Until: recoveredUntil})
 			}
 			if expiry := state.queueCreditExpiry(usage.RateLimits.RateLimitResetCredits, now); expiry > 0 {
 				alerts = append(alerts, usageAlert{Kind: usageAlertCredit, Account: account.ID, Until: expiry})
@@ -293,27 +231,21 @@ func (store *usageTools) observe(view core.Dashboard, now time.Time, interval ti
 	return alerts
 }
 
-type usageWindowEvents struct {
-	low, recovered bool
-}
-
-func (history usageWindowHistory) record(reset int64, sample usageSample, notifyLow bool) (usageWindowHistory, usageWindowEvents, bool) {
-	var events usageWindowEvents
+func (history usageWindowHistory) record(reset int64, sample usageSample, notifyLow bool) (usageWindowHistory, bool, bool) {
+	var low bool
 	if sample.Used < 0 || sample.Used > 100 {
-		return history, events, false
+		return history, false, false
 	}
 	if len(history.Samples) > 0 {
 		last := history.Samples[len(history.Samples)-1]
 		if !sample.At.After(last.At) {
-			return history, events, false
+			return history, false, false
 		}
 		if reset != history.ResetAt {
-			events.recovered = reset > history.ResetAt && sample.At.Unix() >= history.ResetAt &&
-				100-last.Used <= lowUsageRemaining && 100-sample.Used >= readyUsageRemaining
 			history = usageWindowHistory{}
 		} else {
-			events.low = notifyLow && !history.LowQueued && 100-last.Used > lowUsageRemaining && 100-sample.Used <= lowUsageRemaining
-			history.LowQueued = history.LowQueued || events.low
+			low = notifyLow && !history.LowQueued && 100-last.Used > lowUsageRemaining && 100-sample.Used <= lowUsageRemaining
+			history.LowQueued = history.LowQueued || low
 			if sample.Used < last.Used {
 				history.Samples = nil
 			}
@@ -328,7 +260,7 @@ func (history usageWindowHistory) record(reset int64, sample usageSample, notify
 	if len(history.Samples) > 6 {
 		history.Samples = history.Samples[len(history.Samples)-6:]
 	}
-	return history, events, true
+	return history, low, true
 }
 
 func (history usageWindowHistory) pace(minutes int64) (UsagePace, bool) {
@@ -379,17 +311,4 @@ func (service *DesktopService) UsageTools() UsageToolsView {
 	view := service.usageTools.view()
 	view.Shortcut = service.app.GlobalShortcut.IsRegistered(quickSwitchBinding)
 	return view
-}
-
-func (service *DesktopService) SetUsageExcluded(id string, excluded bool) error {
-	view, err := service.options.DesktopDashboard()
-	if err != nil {
-		return err
-	}
-	for _, account := range view.Accounts {
-		if account.ID == id {
-			return service.usageTools.setExcluded(id, excluded)
-		}
-	}
-	return errors.New("account no longer exists")
 }
