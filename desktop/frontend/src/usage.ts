@@ -35,7 +35,7 @@ export type Usage = {
     dailyUsageBuckets?: Bucket[] | null
   } | null
 }
-export type Account = { id: string; alias: string; email?: string; avatarUrl?: string; active: boolean; wakeNotNeeded?: boolean; wakePending?: boolean; quotaBlocked?: boolean; usage?: Usage | null }
+export type Account = { id: string; alias: string; email?: string; avatarUrl?: string; active: boolean; wakeNotNeeded?: boolean; wakePending?: boolean; usage?: Usage | null }
 export type Board = {
   accounts: Account[]
   liveEmail?: string
@@ -122,9 +122,6 @@ export type UsageTools = {
   alerts: boolean
   resetReminder: ResetReminder
   shortcut: boolean
-  excluded: string[]
-  previousId: string
-  switchedTo: string
   pace: Record<string, UsagePace[] | null | undefined>
 }
 
@@ -132,27 +129,6 @@ export function quotaIsFresh(usage: Usage | null | undefined, now: number, inter
   const fetched = parseDate(usage?.fetchedAt)?.getTime()
   return fetched != null && fetched <= now && now - fetched <= (intervalMinutes + 2) * 60000 &&
     usage?.status !== 'unavailable' && !usage?.error
-}
-
-export function nextAccount(accounts: Account[], excluded: string[], now: number, intervalMinutes: number) {
-  const active = accounts.find((account) => account.active)
-  if (!active || !quotaIsFresh(active.usage, now, intervalMinutes)) return undefined
-  const activeQuota = tightestQuota(active.usage)
-  if (!activeQuota || (!active.quotaBlocked && remaining(activeQuota) > 20) ||
-      (activeQuota.resetsAt && activeQuota.resetsAt * 1000 <= now)) {
-    return undefined
-  }
-  let best: { account: Account; quota: Window } | undefined
-  for (const account of accounts) {
-    if (account.active || account.quotaBlocked || excluded.includes(account.id) || !quotaIsFresh(account.usage, now, intervalMinutes)) continue
-    const rate = primaryRate(account.usage)
-    const available = windows(rate)
-    if (available.some((window) => window.resetsAt && window.resetsAt * 1000 <= now)) continue
-    const quota = tightestQuota(account.usage)
-    if (!quota || remaining(quota) <= 20 || (best && remaining(quota) <= remaining(best.quota))) continue
-    best = { account, quota }
-  }
-  return best
 }
 
 export function provisionalWindow(window: Window, fetchedAt: number) {

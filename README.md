@@ -6,7 +6,7 @@ stay in the same workspace.
 
 - **Switch accounts** from the desktop tray or CLI.
 - **Check usage without switching**. See quota, reset times, credits, and token activity for each saved account.
-- **Plan a handoff**. Compare available accounts, see quota pace, and turn on optional desktop reminders.
+- **Track quotas**. Compare account usage, see quota pace, and turn on optional desktop reminders.
 
 [Download Codex Switch](https://github.com/SilkageNet/codex-switch/releases/latest)
 

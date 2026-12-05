@@ -27,7 +27,6 @@ type resetBaseline struct {
 	ProbeCount  int       `json:"probeCount,omitempty"`
 	LastProbeAt int64     `json:"lastProbeAt,omitempty"`
 	ObservedAt  time.Time `json:"observedAt"`
-	Announced   int64     `json:"announced,omitempty"`
 }
 
 type resetWindowNotice struct {
@@ -114,7 +113,6 @@ func (state *usageReading) observeQuotaReset(window *codexusage.RateLimitWindow,
 		return resetWindowNotice{}, 0, false
 	}
 	next.ObservedAt = fetchedAt
-	next.Announced = max(previous.Announced, cycle)
 	if state.ResetWindows == nil {
 		state.ResetWindows = make(map[int64]resetBaseline)
 	}

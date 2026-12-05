@@ -9,7 +9,6 @@ import (
 	"time"
 
 	core "github.com/SilkageNet/codex-switch/internal/app"
-	"github.com/SilkageNet/codex-switch/internal/codexusage"
 )
 
 func TestPaceStaysWithinOneObservedWindow(t *testing.T) {
@@ -66,13 +65,10 @@ func TestUsageAlertsDeduplicateAcrossRestart(t *testing.T) {
 	read(true, start.Add(30*time.Minute), reset, 87)
 	store = loadUsageTools(path)
 	read(true, start.Add(30*time.Minute), reset, 87)
-	read(false, reset, reset.Add(5*time.Hour), 3, usageAlertRecovered)
+	read(false, reset, reset.Add(5*time.Hour), 3)
 	read(false, start.Add(2*time.Hour), reset.Add(5*time.Hour), 4, usageAlertCredit)
 	store = loadUsageTools(path)
 	read(false, start.Add(2*time.Hour), reset.Add(5*time.Hour), 4)
-	if err := store.setExcluded("sample", true); err != nil {
-		t.Fatal(err)
-	}
 	later := reset.Add(5 * time.Hour)
 	read(false, later.Add(-15*time.Minute), later, 90)
 	read(false, later, later.Add(5*time.Hour), 2)
@@ -118,7 +114,7 @@ func TestPendingUsageAlertsRetryAfterRestart(t *testing.T) {
 	}
 }
 
-func TestPendingUsageAlertsAreDroppedWhenExpiredOrDisabled(t *testing.T) {
+func TestPendingUsageAlertsDropExpiredAndObsoleteEntries(t *testing.T) {
 	now := time.Date(2026, 12, 3, 8, 0, 0, 0, time.UTC)
 	store := loadUsageTools(filepath.Join(t.TempDir(), "usage-tools.json"))
 	if err := store.setAlerts(true); err != nil {
@@ -126,6 +122,7 @@ func TestPendingUsageAlertsAreDroppedWhenExpiredOrDisabled(t *testing.T) {
 	}
 	store.state.Pending = []usageAlert{
 		{Kind: usageAlertLow, Account: "sample", Until: now.Unix()},
+		{Kind: "recovered", Account: "sample", Until: now.Add(time.Hour).Unix()},
 		{Kind: usageAlertCredit, Account: "sample", Until: now.Add(time.Hour).Unix()},
 	}
 	store.dirty = true
@@ -142,21 +139,6 @@ func TestPendingUsageAlertsAreDroppedWhenExpiredOrDisabled(t *testing.T) {
 	alerts, err = store.pending(now)
 	if err != nil || len(alerts) != 0 {
 		t.Fatalf("notification reappeared after opt-in: %v, %v", alerts, err)
-	}
-}
-
-func TestRecoverySkipsAccountsBlockedByIndividualLimit(t *testing.T) {
-	start := time.Date(2026, 12, 3, 8, 0, 0, 0, time.UTC)
-	reset := start.Add(time.Hour)
-	store := loadUsageTools(filepath.Join(t.TempDir(), "usage-tools.json"))
-	if err := store.setAlerts(true); err != nil {
-		t.Fatal(err)
-	}
-	store.observe(usageDashboardFixture(t, false, start, reset, reset, 90), start, 15*time.Minute)
-	view := usageDashboardFixture(t, false, reset, reset.Add(time.Hour), reset, 1)
-	view.Accounts[0].Usage.RateLimits.RateLimits.IndividualLimit = &codexusage.SpendControlLimitSnapshot{RemainingPercent: 0}
-	if alerts := store.observe(view, reset, 15*time.Minute); len(alerts) != 0 {
-		t.Fatalf("recovery notification for an account with no spend allowance: %v", alerts)
 	}
 }
 

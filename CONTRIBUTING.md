@@ -26,7 +26,7 @@ node package.mjs
 
 The build regenerates Wails bindings. Commit binding changes with their Go
 service definitions. For visual checks with synthetic data, run
-`npm --prefix frontend run dev` and open `/?preview&handoff` or `/?preview&many`.
+`npm --prefix frontend run dev` and open `/?preview&low-quota` or `/?preview&many`.
 
 ### Release versions
 

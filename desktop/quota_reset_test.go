@@ -177,7 +177,7 @@ func TestResetReminderFollowsAccountSwitchedBeforeDeadline(t *testing.T) {
 	}
 }
 
-func TestResetReminderSupersedesBackupRecovery(t *testing.T) {
+func TestResetReminderForBackupWithQuotaAlertsEnabled(t *testing.T) {
 	deadline := time.Date(2026, 12, 3, 8, 0, 0, 0, time.UTC)
 	before := deadline.Add(-time.Minute)
 	after := deadline.Add(time.Minute)
@@ -192,7 +192,7 @@ func TestResetReminderSupersedesBackupRecovery(t *testing.T) {
 	newView := quotaResetFixture(t, false, after, after.Add(7*24*time.Hour), 0, 0)
 	newView.Accounts[0].Usage.RateLimits.RateLimits.Secondary.ResetsAt = nil
 	if alerts := store.observe(newView, after, time.Hour); len(alerts) != 1 || alerts[0].Kind != usageAlertReset {
-		t.Fatalf("expected one reminder with no legacy recovery: %+v", alerts)
+		t.Fatalf("expected one reset reminder: %+v", alerts)
 	}
 	later := after.Add(time.Minute)
 	if alerts := store.observe(quotaResetFixture(t, false, later, later.Add(7*24*time.Hour), 0, 0), later, time.Hour); len(alerts) != 0 {

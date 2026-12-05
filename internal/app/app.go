@@ -66,7 +66,6 @@ type accountView struct {
 	Usage           *usageView `json:"usage,omitempty"`
 	WakeNotNeeded   bool       `json:"wakeNotNeeded,omitempty"`
 	WakePending     bool       `json:"wakePending,omitempty"`
-	QuotaBlocked    bool       `json:"quotaBlocked,omitempty"`
 }
 
 type usageView struct {

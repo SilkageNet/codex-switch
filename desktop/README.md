@@ -35,13 +35,10 @@ tray is closed and account operations have finished.
 The desktop updater verifies the SHA-256 reported by GitHub for the matching
 release package. Update the standalone CLI separately with `codex-switch update`.
 
-## Handoff, alerts, and reports
+## Alerts and reports
 
-- **Handoff** appears when the current account is low and another eligible account
-  has fresh quota. Choose candidates in Settings. After a successful desktop
-  switch, the account panel can take you back to the previous login.
-- **Quota alerts** are optional and cover low quota, backup quota recovery,
-  and expiring reset credits. Click a notification to open its account.
+- **Quota alerts** cover low quota and expiring reset credits. Click an alert
+  to open its account.
 - **Reset reminders** can follow the current account or all accounts. These
   silent notifications confirm weekly quota resets and 5-hour resets after the
   previous allowance was exhausted. Click to highlight the reset quota bars.

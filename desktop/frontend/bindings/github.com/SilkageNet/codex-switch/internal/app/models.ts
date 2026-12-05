@@ -39,7 +39,6 @@ export interface accountView {
     "usage"?: usageView | null;
     "wakeNotNeeded"?: boolean;
     "wakePending"?: boolean;
-    "quotaBlocked"?: boolean;
 }
 
 export interface usageView {
