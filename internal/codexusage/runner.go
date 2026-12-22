@@ -21,6 +21,16 @@ import (
 
 const maxProtocolMessage = 8 << 20
 
+// Each account gets a fresh CODEX_HOME. Don't download plugin bundles into
+// that disposable directory when all we need is the account RPCs.
+const usageConfig = `cli_auth_credentials_store = "file"
+
+[features]
+plugins = false
+remote_plugin = false
+apps = false
+`
+
 type Runner struct {
 	Binary        string
 	BinaryError   error
@@ -68,7 +78,7 @@ func (runner Runner) Query(ctx context.Context, auth json.RawMessage) (Snapshot,
 	if err := os.Chmod(temporaryHome, 0o700); err != nil {
 		return Snapshot{}, nil, fmt.Errorf("protect temporary CODEX_HOME: %w", err)
 	}
-	if err := atomicfile.Write(filepath.Join(temporaryHome, "config.toml"), []byte("cli_auth_credentials_store = \"file\"\n"), 0o600); err != nil {
+	if err := atomicfile.Write(filepath.Join(temporaryHome, "config.toml"), []byte(usageConfig), 0o600); err != nil {
 		return Snapshot{}, nil, err
 	}
 	if err := atomicfile.Write(filepath.Join(temporaryHome, "auth.json"), append(append([]byte(nil), document.Raw...), '\n'), 0o600); err != nil {
