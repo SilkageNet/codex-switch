@@ -47,6 +47,24 @@ func TestRunnerQueriesUsageAndReturnsRefreshedCredentials(t *testing.T) {
 	}
 }
 
+func TestUsageDisablesPluginDownloadsOnlyInTemporaryHome(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("CODEX_HOME", home)
+	live := filepath.Join(home, "config.toml")
+	const original = "[features]\nplugins = true\n"
+	if err := os.WriteFile(live, []byte(original), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("CODEX_USAGE_CHECK_CONFIG", "1")
+	runner := helperRunner(t, false)
+	if _, _, err := runner.Query(context.Background(), testAuth("account-a", "old", "2026-08-20T00:00:00Z")); err != nil {
+		t.Fatal(err)
+	}
+	if data, err := os.ReadFile(live); err != nil || string(data) != original {
+		t.Fatal("usage query changed the live config")
+	}
+}
+
 func TestRunnerAllowsOneUnsupportedUsageMethod(t *testing.T) {
 	runner := helperRunner(t, true)
 	snapshot, _, err := runner.Query(context.Background(), testAuth("account-a", "refresh-old", "2026-08-20T00:00:00Z"))
@@ -197,6 +215,21 @@ func helperRunnerMode(t *testing.T, partial, allError bool) Runner {
 func TestCodexUsageHelperProcess(t *testing.T) {
 	if os.Getenv("CODEX_USAGE_HELPER") != "1" {
 		return
+	}
+	if os.Getenv("CODEX_USAGE_CHECK_CONFIG") == "1" {
+		data, err := os.ReadFile(filepath.Join(os.Getenv("CODEX_HOME"), "config.toml"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		base, features, ok := strings.Cut(string(data), "[features]\n")
+		if !ok || !strings.Contains(base, `cli_auth_credentials_store = "file"`) {
+			t.Fatal("missing isolated file store or features")
+		}
+		for _, feature := range []string{"plugins", "remote_plugin", "apps"} {
+			if !strings.Contains("\n"+features, "\n"+feature+" = false\n") {
+				t.Fatalf("usage config did not disable %s", feature)
+			}
+		}
 	}
 	encoder := json.NewEncoder(os.Stdout)
 	scanner := bufio.NewScanner(os.Stdin)

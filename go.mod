@@ -1,6 +1,6 @@
 module github.com/SilkageNet/codex-switch
 
-go 1.26.11
+go 1.26.12
 
 require (
 	github.com/minio/selfupdate v0.6.0

@@ -106,7 +106,7 @@ by email or alias, and conflicting token generations require `--prefer-live`.
 acquire shared operation lock
   -> decrypt and validate selected profile(s)
   -> create one temporary CODEX_HOME per profile
-  -> write only that profile plus file-store config
+  -> write only that profile and a minimal file-store config
   -> initialize the official Codex App Server
   -> read account/read, account/rateLimits/read, and account/usage/read in order
   -> retain quota reset times and any earned-reset count and expiration metadata
@@ -114,6 +114,10 @@ acquire shared operation lock
   -> reconcile any newer credential generation, including one produced by a failed query
   -> atomically save credential-free usage snapshots
 ```
+
+The temporary config disables plugins, remote plugins, and apps. The account
+RPCs work without them, and each refresh would otherwise start with an empty
+plugin cache. The user's normal Codex configuration is unchanged.
 
 The live account selection never changes. If Codex rotates a refresh token while
 answering the query, identity and generation checks run before the new document
